@@ -38,7 +38,7 @@ flutter pub add shadcn_flutter
 3. Import the package
 
 ```dart
-import 'package:shadcn_flutter/shadcn_flutter.dart';
+import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
 ```
 
 4. Use ShadcnApp in main()
