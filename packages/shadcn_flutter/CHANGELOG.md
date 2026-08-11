@@ -1,3 +1,9 @@
+## [0.0.53+2]
+
+### Added
+
+- Sync shadcn_flutter souce code;
+
 ## [0.0.53+1]
 
 ### Added
