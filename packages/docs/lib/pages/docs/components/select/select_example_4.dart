@@ -15,10 +15,7 @@ class _SelectExample4State extends State<SelectExample4> {
       itemBuilder: (context, item) {
         return Text(item);
       },
-      popupConstraints: const BoxConstraints(
-        maxHeight: 300,
-        maxWidth: 200,
-      ),
+      popupConstraints: const BoxConstraints(maxHeight: 300, maxWidth: 200),
       onChanged: (value) {
         setState(() {
           selectedValue = value;
@@ -27,23 +24,17 @@ class _SelectExample4State extends State<SelectExample4> {
       value: selectedValue,
       placeholder: const Text('Select a fruit'),
       // Constrain popup width to its intrinsic content size (no virtualization in this variant).
-      popupWidthConstraint: PopoverConstraint.intrinsic,
+      overlayConfiguration: const PopoverConfiguration(
+        widthConstraint: PopoverConstraint.intrinsic,
+        alignment: Alignment.topCenter,
+      ),
       // Use a simple non-virtualized popup; suitable for small lists.
       popup: const SelectPopup.noVirtualization(
         items: SelectItemList(
           children: [
-            SelectItemButton(
-              value: 'Apple',
-              child: Text('Apple'),
-            ),
-            SelectItemButton(
-              value: 'Banana',
-              child: Text('Banana'),
-            ),
-            SelectItemButton(
-              value: 'Cherry',
-              child: Text('Cherry'),
-            ),
+            SelectItemButton(value: 'Apple', child: Text('Apple')),
+            SelectItemButton(value: 'Banana', child: Text('Banana')),
+            SelectItemButton(value: 'Cherry', child: Text('Cherry')),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
+import 'package:gap/gap.dart';
 
 /// Dialog with a simple profile edit form.
 ///
@@ -15,23 +16,25 @@ class DialogExample1 extends StatelessWidget {
         // Present a Material dialog on top of the current route.
         showOverlay(
           context,
-          DialogConfiguration(
-            builder: (context) {
-              final FormController controller = FormController();
-              return AlertDialog(
-                title: const Text('Edit profile'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                        'Make changes to your profile here. Click save when you\'re done'),
-                    const Gap(16),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      child: Form(
-                        controller: controller,
-                        child: const FormTableLayout(rows: [
+          DialogConfiguration(),
+          builder: (context) {
+            final FormController controller = FormController();
+            return AlertDialog(
+              title: const Text('Edit profile'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Make changes to your profile here. Click save when you\'re done',
+                  ),
+                  const Gap(16),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 400),
+                    child: Form(
+                      controller: controller,
+                      child: const FormTableLayout(
+                        rows: [
                           FormField<String>(
                             key: FormKey(#name),
                             label: Text('Name'),
@@ -43,27 +46,25 @@ class DialogExample1 extends StatelessWidget {
                           FormField<String>(
                             key: FormKey(#username),
                             label: Text('Username'),
-                            child: TextField(
-                              initialValue: '@sunaryathito',
-                            ),
+                            child: TextField(initialValue: '@sunaryathito'),
                           ),
-                        ]),
-                      ).withPadding(vertical: 16),
-                    ),
-                  ],
-                ),
-                actions: [
-                  PrimaryButton(
-                    child: const Text('Save changes'),
-                    onPressed: () {
-                      // Return the form values and close the dialog.
-                      Navigator.of(context).pop(controller.values);
-                    },
+                        ],
+                      ),
+                    ).withPadding(vertical: 16),
                   ),
                 ],
-              );
-            },
-          ),
+              ),
+              actions: [
+                PrimaryButton(
+                  child: const Text('Save changes'),
+                  onPressed: () {
+                    // Return the form values and close the dialog.
+                    Navigator.of(context).pop(controller.values);
+                  },
+                ),
+              ],
+            );
+          },
         );
       },
       child: const Text('Edit Profile'),

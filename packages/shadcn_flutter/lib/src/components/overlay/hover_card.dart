@@ -88,12 +88,15 @@ class HoverCardTheme extends ComponentThemeData {
     return HoverCardTheme(
       debounce: debounce == null ? this.debounce : debounce(),
       wait: wait == null ? this.wait : wait(),
-      popoverAlignment:
-          popoverAlignment == null ? this.popoverAlignment : popoverAlignment(),
-      anchorAlignment:
-          anchorAlignment == null ? this.anchorAlignment : anchorAlignment(),
-      popoverOffset:
-          popoverOffset == null ? this.popoverOffset : popoverOffset(),
+      popoverAlignment: popoverAlignment == null
+          ? this.popoverAlignment
+          : popoverAlignment(),
+      anchorAlignment: anchorAlignment == null
+          ? this.anchorAlignment
+          : anchorAlignment(),
+      popoverOffset: popoverOffset == null
+          ? this.popoverOffset
+          : popoverOffset(),
       behavior: behavior == null ? this.behavior : behavior(),
     );
   }
@@ -111,13 +114,13 @@ class HoverCardTheme extends ComponentThemeData {
 
   @override
   int get hashCode => Object.hash(
-        debounce,
-        wait,
-        popoverAlignment,
-        anchorAlignment,
-        popoverOffset,
-        behavior,
-      );
+    debounce,
+    wait,
+    popoverAlignment,
+    anchorAlignment,
+    popoverOffset,
+    behavior,
+  );
 }
 
 /// A widget that displays a popover when hovered or long-pressed.
@@ -146,39 +149,52 @@ class HoverCardTheme extends ComponentThemeData {
 ///       child: Text('Additional info appears on hover'),
 ///     ),
 ///   ),
-///   child: Icon(Icons.help_outline),
+///   child: Icon(LucideIcons.circleHelp),
 /// )
 /// ```
-class HoverCard extends StatefulWidget {
+class HoverCard extends StatefulWidget implements Styleable<HoverCardTheme> {
   /// The child widget that triggers the hover card.
   final Widget child;
 
   /// Duration to wait before hiding after mouse exit.
+  @Deprecated('Use theme: HoverCardTheme(debounce: ...) instead.')
   final Duration? debounce;
 
   /// Duration to wait before showing after mouse enter.
+  @Deprecated('Use theme: HoverCardTheme(wait: ...) instead.')
   final Duration? wait;
 
   /// Builder function that creates the hover card content.
   final WidgetBuilder hoverBuilder;
 
   /// Alignment of the popover relative to its anchor.
+  @Deprecated('Use theme: HoverCardTheme(popoverAlignment: ...) instead.')
   final AlignmentGeometry? popoverAlignment;
 
   /// Alignment point on the anchor widget.
+  @Deprecated('Use theme: HoverCardTheme(anchorAlignment: ...) instead.')
   final AlignmentGeometry? anchorAlignment;
 
   /// Offset of the popover from its calculated position.
+  @Deprecated('Use theme: HoverCardTheme(popoverOffset: ...) instead.')
   final Offset? popoverOffset;
 
   /// Hit test behavior for mouse interactions.
+  @Deprecated('Use theme: HoverCardTheme(behavior: ...) instead.')
   final HitTestBehavior? behavior;
 
   /// Controller to programmatically manage the popover.
   final OverlayController? controller;
 
-  /// Custom overlay handler for popover display.
-  final OverlayHandler? handler;
+  /// Whether this hover card may adapt to a different presentation on mobile
+  /// platforms (see [showOverlay]'s `adaptive` parameter). Defaults to
+  /// `false` — see [Tooltip.adaptiveOverlay]; a hover card is presented via
+  /// [TooltipConfiguration] just like [Tooltip].
+  final bool adaptiveOverlay;
+
+  /// {@macro shadcn_flutter.Styleable.theme}
+  @override
+  final HoverCardTheme? theme;
 
   /// Creates a [HoverCard].
   ///
@@ -194,14 +210,14 @@ class HoverCard extends StatefulWidget {
   /// - [popoverOffset] (Offset?, optional): offset from position, defaults to (0, 8)
   /// - [behavior] (HitTestBehavior?, optional): hit test behavior, defaults to deferToChild
   /// - [controller] (PopoverController?, optional): controller for programmatic control
-  /// - [handler] (OverlayHandler?, optional): custom overlay handler
+  /// - [adaptiveOverlay] (bool, default: `false`): whether `adaptiveConversion` runs for this overlay.
   ///
   /// Example:
   /// ```dart
   /// HoverCard(
   ///   debounce: Duration(milliseconds: 300),
   ///   hoverBuilder: (context) => Tooltip(message: 'Help text'),
-  ///   child: Icon(Icons.info),
+  ///   child: Icon(LucideIcons.info),
   /// )
   /// ```
   const HoverCard({
@@ -215,7 +231,8 @@ class HoverCard extends StatefulWidget {
     this.popoverOffset,
     this.behavior,
     this.controller,
-    this.handler,
+    this.adaptiveOverlay = false,
+    this.theme,
   });
 
   @override
@@ -251,31 +268,38 @@ class _HoverCardState extends State<HoverCard> {
 
   @override
   Widget build(BuildContext context) {
-    final compTheme = ComponentTheme.maybeOf<HoverCardTheme>(context);
+    final compTheme =
+        widget.theme ?? ComponentTheme.maybeOf<HoverCardTheme>(context);
     final debounce = styleValue(
-        widgetValue: widget.debounce,
-        themeValue: compTheme?.debounce,
-        defaultValue: const Duration(milliseconds: 500));
+      widgetValue: widget.debounce,
+      themeValue: compTheme?.debounce,
+      defaultValue: const Duration(milliseconds: 500),
+    );
     final wait = styleValue(
-        widgetValue: widget.wait,
-        themeValue: compTheme?.wait,
-        defaultValue: const Duration(milliseconds: 500));
+      widgetValue: widget.wait,
+      themeValue: compTheme?.wait,
+      defaultValue: const Duration(milliseconds: 500),
+    );
     final popoverAlignment = styleValue(
-        widgetValue: widget.popoverAlignment,
-        themeValue: compTheme?.popoverAlignment,
-        defaultValue: Alignment.topCenter);
+      widgetValue: widget.popoverAlignment,
+      themeValue: compTheme?.popoverAlignment,
+      defaultValue: Alignment.topCenter,
+    );
     final anchorAlignment = styleValue(
-        widgetValue: widget.anchorAlignment,
-        themeValue: compTheme?.anchorAlignment,
-        defaultValue: Alignment.bottomCenter);
+      widgetValue: widget.anchorAlignment,
+      themeValue: compTheme?.anchorAlignment,
+      defaultValue: Alignment.bottomCenter,
+    );
     final popoverOffset = styleValue(
-        widgetValue: widget.popoverOffset,
-        themeValue: compTheme?.popoverOffset,
-        defaultValue: const Offset(0, 8));
+      widgetValue: widget.popoverOffset,
+      themeValue: compTheme?.popoverOffset,
+      defaultValue: const Offset(0, 8),
+    );
     final behavior = styleValue(
-        widgetValue: widget.behavior,
-        themeValue: compTheme?.behavior,
-        defaultValue: HitTestBehavior.deferToChild);
+      widgetValue: widget.behavior,
+      themeValue: compTheme?.behavior,
+      defaultValue: HitTestBehavior.deferToChild,
+    );
     return MouseRegion(
       hitTestBehavior: behavior,
       onEnter: (_) {
@@ -284,11 +308,13 @@ class _HoverCardState extends State<HoverCard> {
           if (count == _hoverCount &&
               !_controller.hasOpenOverlay &&
               context.mounted) {
-            _showPopover(context,
-                alignment: popoverAlignment,
-                anchorAlignment: anchorAlignment,
-                offset: popoverOffset,
-                debounce: debounce);
+            _showPopover(
+              context,
+              alignment: popoverAlignment,
+              anchorAlignment: anchorAlignment,
+              offset: popoverOffset,
+              debounce: debounce,
+            );
           }
         });
       },
@@ -303,53 +329,50 @@ class _HoverCardState extends State<HoverCard> {
       child: GestureDetector(
         onLongPress: () {
           // open popover on long press
-          _showPopover(context,
-              alignment: popoverAlignment,
-              anchorAlignment: anchorAlignment,
-              offset: popoverOffset,
-              debounce: debounce);
+          _showPopover(
+            context,
+            alignment: popoverAlignment,
+            anchorAlignment: anchorAlignment,
+            offset: popoverOffset,
+            debounce: debounce,
+          );
         },
         child: widget.child,
       ),
     );
   }
 
-  void _showPopover(BuildContext context,
-      {required AlignmentGeometry alignment,
-      AlignmentGeometry? anchorAlignment,
-      required Offset offset,
-      required Duration debounce}) {
-    OverlayHandler? handler = widget.handler;
-    if (handler == null) {
-      final overlayManager = OverlayManager.of(context);
-      handler =
-          OverlayManagerAsTooltipOverlayHandler(overlayManager: overlayManager);
-    }
+  void _showPopover(
+    BuildContext context, {
+    required AlignmentGeometry alignment,
+    AlignmentGeometry? anchorAlignment,
+    required Offset offset,
+    required Duration debounce,
+  }) {
     _controller.show(
       context,
-      PopoverConfiguration(
-        builder: (context) {
-          return MouseRegion(
-            onEnter: (_) {
-              _hoverCount++;
-            },
-            onExit: (_) {
-              int count = ++_hoverCount;
-              Future.delayed(debounce, () {
-                if (count == _hoverCount) {
-                  _controller.close();
-                }
-              });
-            },
-            child: widget.hoverBuilder(context),
-          );
-        },
+      TooltipConfiguration(
         alignment: alignment,
         anchorAlignment: anchorAlignment,
         offset: offset,
-        handler: handler,
       ),
-      adaptive: false,
+      builder: (context) {
+        return MouseRegion(
+          onEnter: (_) {
+            _hoverCount++;
+          },
+          onExit: (_) {
+            int count = ++_hoverCount;
+            Future.delayed(debounce, () {
+              if (count == _hoverCount) {
+                _controller.close();
+              }
+            });
+          },
+          child: widget.hoverBuilder(context),
+        );
+      },
+      adaptive: widget.adaptiveOverlay,
     );
   }
 }

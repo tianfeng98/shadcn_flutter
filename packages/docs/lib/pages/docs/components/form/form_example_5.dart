@@ -1,4 +1,5 @@
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
+import 'package:gap/gap.dart';
 
 /// Demonstrates composing validators with operators.
 ///
@@ -23,20 +24,19 @@ class FormExample5 extends StatelessWidget {
         onSubmit: (context, values) {
           showOverlay(
             context,
-            DialogConfiguration(
-              builder: (context) {
-                return AlertDialog(
-                  title: const Text('Success'),
-                  content: const Text('Password is valid!'),
-                  actions: [
-                    PrimaryButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Close'),
-                    ),
-                  ],
-                );
-              },
-            ),
+            DialogConfiguration(),
+            builder: (context) {
+              return AlertDialog(
+                title: const Text('Success'),
+                content: const Text('Password is valid!'),
+                actions: [
+                  PrimaryButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Close'),
+                  ),
+                ],
+              );
+            },
           );
         },
         child: Column(
@@ -49,7 +49,8 @@ class FormExample5 extends StatelessWidget {
                   key: _passwordKey,
                   label: const Text('Password'),
                   // Compose validators with & (AND): both must pass.
-                  validator: const LengthValidator(min: 8) &
+                  validator:
+                      const LengthValidator(min: 8) &
                       const SafePasswordValidator(
                         requireSpecialChar: false,
                         requireUppercase: false,

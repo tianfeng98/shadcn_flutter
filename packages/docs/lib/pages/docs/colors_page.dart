@@ -1,6 +1,7 @@
 import 'package:docs/code_highlighter.dart';
 import 'package:docs/pages/docs_page.dart';
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
+import 'package:gap/gap.dart';
 
 class ColorsPage extends StatefulWidget {
   const ColorsPage({super.key});
@@ -57,50 +58,53 @@ class ColorsPageState extends State<ColorsPage> {
   void _onTap(String name, ColorShades swatch, int shade) {
     showOverlay(
       context,
-      DialogConfiguration(
-        builder: (context) {
-          final theme = Theme.of(context);
-          return AlertDialog(
-            title: Text(name),
-            leading: Container(
-              width: 96,
-              height: 112,
-              decoration: BoxDecoration(
-                color: swatch[shade],
-                borderRadius: theme.borderRadiusMd,
-              ),
+      DialogConfiguration(),
+      builder: (context) {
+        final theme = Theme.of(context);
+        return AlertDialog(
+          title: Text(name),
+          leading: Container(
+            width: 96,
+            height: 112,
+            decoration: BoxDecoration(
+              color: swatch[shade],
+              borderRadius: theme.borderRadiusMd,
             ),
-            content: IntrinsicWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Use this code to display this color:'),
-                  const Gap(8),
-                  CodeBlock(
-                    code: shade == 500
-                        ? 'Colors.${name.toLowerCase()}'
-                        : 'Colors.${name.toLowerCase()}[$shade]',
-                    mode: 'dart',
-                  ),
-                ],
-              ),
+          ),
+          content: IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Use this code to display this color:'),
+                const Gap(8),
+                CodeBlock(
+                  code: shade == 500
+                      ? 'Colors.${name.toLowerCase()}'
+                      : 'Colors.${name.toLowerCase()}[$shade]',
+                  mode: 'dart',
+                ),
+              ],
             ),
-            actions: [
-              PrimaryButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                child: const Text('Close'),
-              ),
-            ],
-          );
-        },
-      ),
+          ),
+          actions: [
+            PrimaryButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  Widget buildColorRow(BuildContext context, String name, ColorShades swatch,
-      [bool clickable = true]) {
+  Widget buildColorRow(
+    BuildContext context,
+    String name,
+    ColorShades swatch, [
+    bool clickable = true,
+  ]) {
     final theme = Theme.of(context);
     List<Widget> children = [];
     for (int shade in ColorShades.shadeValues) {
@@ -113,8 +117,9 @@ class ColorsPageState extends State<ColorsPage> {
                 aspectRatio: 16 / 19,
                 child: Clickable(
                   enabled: clickable,
-                  mouseCursor:
-                      const WidgetStatePropertyAll(SystemMouseCursors.click),
+                  mouseCursor: const WidgetStatePropertyAll(
+                    SystemMouseCursors.click,
+                  ),
                   onPressed: () {
                     _onTap(name, swatch, shade);
                   },
@@ -126,7 +131,8 @@ class ColorsPageState extends State<ColorsPage> {
                           ? Border.all(
                               width: 3,
                               color: theme.colorScheme.foreground,
-                              strokeAlign: BorderSide.strokeAlignOutside)
+                              strokeAlign: BorderSide.strokeAlignOutside,
+                            )
                           : null,
                     ),
                   ),
@@ -149,7 +155,10 @@ class ColorsPageState extends State<ColorsPage> {
   }
 
   Widget buildEditableColorRow(
-      BuildContext context, String name, ColorShades swatch) {
+    BuildContext context,
+    String name,
+    ColorShades swatch,
+  ) {
     final theme = Theme.of(context);
     List<Widget> children = [];
     var shadeValues = ColorShades.shadeValues;
@@ -166,8 +175,9 @@ class ColorsPageState extends State<ColorsPage> {
                 child: OverlayAnchor(
                   anchor: anchorKey,
                   child: Clickable(
-                    mouseCursor:
-                        const WidgetStatePropertyAll(SystemMouseCursors.click),
+                    mouseCursor: const WidgetStatePropertyAll(
+                      SystemMouseCursors.click,
+                    ),
                     onPressed: () {
                       showOverlay(
                         context,
@@ -178,25 +188,25 @@ class ColorsPageState extends State<ColorsPage> {
                           offset: const Offset(0, 8),
                           widthConstraint: PopoverConstraint.intrinsic,
                           heightConstraint: PopoverConstraint.intrinsic,
-                          builder: (context) {
-                            return SurfaceCard(
-                              child: ColorPicker(
-                                value: ColorDerivative.fromColor(swatch[shade]),
-                                showAlpha: false,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _customColor = ColorShades.shiftHSL(
-                                      value.toHSLColor(),
-                                      base: shade,
-                                      500,
-                                    );
-                                  });
-                                  Navigator.pop(context);
-                                },
-                              ),
-                            );
-                          },
                         ),
+                        builder: (context) {
+                          return SurfaceCard(
+                            child: ColorPicker(
+                              value: ColorDerivative.fromColor(swatch[shade]),
+                              showAlpha: false,
+                              onChanged: (value) {
+                                setState(() {
+                                  _customColor = ColorShades.shiftHSL(
+                                    value.toHSLColor(),
+                                    base: shade,
+                                    500,
+                                  );
+                                });
+                                Navigator.pop(context);
+                              },
+                            ),
+                          );
+                        },
                       );
                     },
                     onHover: (value) {
@@ -218,14 +228,15 @@ class ColorsPageState extends State<ColorsPage> {
                             ? Border.all(
                                 width: 3,
                                 color: theme.colorScheme.foreground,
-                                strokeAlign: BorderSide.strokeAlignOutside)
+                                strokeAlign: BorderSide.strokeAlignOutside,
+                              )
                             : null,
                       ),
                       alignment: Alignment.center,
                       child: Visibility(
                         visible: _hoverIndex == shade,
                         child: Icon(
-                          Icons.edit,
+                          LucideIcons.pencil,
                           size: 24,
                           color: swatch[shade].getContrastColor(0.8),
                         ),
@@ -252,14 +263,16 @@ class ColorsPageState extends State<ColorsPage> {
 
   Widget buildCode() {
     return CodeBlock(
-      code: generateCode(ColorShades.fromAccentHSL(
-        _customColor,
-        hueShift: _hueShift,
-        lightnessStepDown: _lightnessStepDown,
-        lightnessStepUp: _lightnessStepUp,
-        saturationStepDown: _saturationStepDown,
-        saturationStepUp: _saturationStepUp,
-      )),
+      code: generateCode(
+        ColorShades.fromAccentHSL(
+          _customColor,
+          hueShift: _hueShift,
+          lightnessStepDown: _lightnessStepDown,
+          lightnessStepUp: _lightnessStepUp,
+          saturationStepDown: _saturationStepDown,
+          saturationStepUp: _saturationStepUp,
+        ),
+      ),
       mode: 'dart',
     );
   }
@@ -282,7 +295,8 @@ class ColorsPageState extends State<ColorsPage> {
       named['lightnessStepDown'] = 'lightnessStepDown: $_lightnessStepDown';
     }
     String baseColorHex = swatch[500].toHex();
-    String code = 'ColorShades.fromAccent(\n'
+    String code =
+        'ColorShades.fromAccent(\n'
         '  Color(0x$baseColorHex),\n';
     if (named.isNotEmpty) {
       code += '  ${named.values.join(',\n  ')}\n';
@@ -307,7 +321,7 @@ class ColorsPageState extends State<ColorsPage> {
           const Text('Predefined Colors').h2().anchored(_predefinedColorsKey),
           for (final color in shadeMap.entries)
             Card(
-              padding: const EdgeInsets.all(8),
+              theme: CardTheme(padding: const EdgeInsets.all(8)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -319,15 +333,16 @@ class ColorsPageState extends State<ColorsPage> {
                           setState(() {
                             _customColor = color.value[500].toHSL();
                             Scrollable.ensureVisible(
-                                _customColorKey.currentContext!,
-                                duration: kDefaultDuration,
-                                alignmentPolicy:
-                                    ScrollPositionAlignmentPolicy.explicit);
+                              _customColorKey.currentContext!,
+                              duration: kDefaultDuration,
+                              alignmentPolicy:
+                                  ScrollPositionAlignmentPolicy.explicit,
+                            );
                           });
                         },
                         size: ButtonSize.xSmall,
                         density: ButtonDensity.icon,
-                        child: const Icon(Icons.edit),
+                        child: const Icon(LucideIcons.pencil),
                       ),
                     ],
                   ),
@@ -335,9 +350,7 @@ class ColorsPageState extends State<ColorsPage> {
                   buildColorRow(context, color.key, color.value),
                 ],
               ),
-            ).withPadding(
-              top: 32,
-            ),
+            ).withPadding(top: 32),
           const Text('Generate Color').h2().anchored(_customColorKey),
           const Gap(32),
           TabList(
@@ -365,10 +378,7 @@ class ColorsPageState extends State<ColorsPage> {
               ],
             ),
           ),
-          Offstage(
-            offstage: _tabIndex != 1,
-            child: buildCode(),
-          ),
+          Offstage(offstage: _tabIndex != 1, child: buildCode()),
         ],
       ),
     );
@@ -381,16 +391,17 @@ class ColorsPageState extends State<ColorsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           buildEditableColorRow(
-              context,
-              'custom',
-              ColorShades.fromAccentHSL(
-                _customColor,
-                hueShift: _hueShift,
-                lightnessStepUp: _lightnessStepDown,
-                lightnessStepDown: _lightnessStepUp,
-                saturationStepDown: _saturationStepDown,
-                saturationStepUp: _saturationStepUp,
-              )),
+            context,
+            'custom',
+            ColorShades.fromAccentHSL(
+              _customColor,
+              hueShift: _hueShift,
+              lightnessStepUp: _lightnessStepDown,
+              lightnessStepDown: _lightnessStepUp,
+              saturationStepDown: _saturationStepDown,
+              saturationStepUp: _saturationStepUp,
+            ),
+          ),
         ],
       ),
     );
@@ -486,46 +497,45 @@ class ColorsPageState extends State<ColorsPage> {
                   onPressed: () {
                     showOverlay(
                       context,
-                      DialogConfiguration(
-                        builder: (context) {
-                          return AlertDialog(
-                            title: const Text('Reset Options'),
-                            content: const Text(
-                                'Are you sure you want to reset the options?'),
-                            actions: [
-                              PrimaryButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _hueShift = _defaultHueShift;
-                                    _saturationStepUp =
-                                        _defaultSaturationStepUp;
-                                    _saturationStepDown =
-                                        _defaultSaturationStepDown;
-                                    _lightnessStepUp = _defaultLightnessStepUp;
-                                    _lightnessStepDown =
-                                        _defaultLightnessStepDown;
-                                  });
-                                  Navigator.of(context).pop();
-                                },
-                                child: const Text('Reset'),
-                              ),
-                              SecondaryButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                                child: const Text('Cancel'),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+                      DialogConfiguration(),
+                      builder: (context) {
+                        return AlertDialog(
+                          title: const Text('Reset Options'),
+                          content: const Text(
+                            'Are you sure you want to reset the options?',
+                          ),
+                          actions: [
+                            PrimaryButton(
+                              onPressed: () {
+                                setState(() {
+                                  _hueShift = _defaultHueShift;
+                                  _saturationStepUp = _defaultSaturationStepUp;
+                                  _saturationStepDown =
+                                      _defaultSaturationStepDown;
+                                  _lightnessStepUp = _defaultLightnessStepUp;
+                                  _lightnessStepDown =
+                                      _defaultLightnessStepDown;
+                                });
+                                Navigator.of(context).pop();
+                              },
+                              child: const Text('Reset'),
+                            ),
+                            SecondaryButton(
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                              },
+                              child: const Text('Cancel'),
+                            ),
+                          ],
+                        );
+                      },
                     );
                   },
-                  leading: const Icon(Icons.restore),
+                  leading: const Icon(LucideIcons.history),
                   child: const Text('Reset'),
                 ),
               ],
-            )
+            ),
           ],
         ).gap(8),
       ),

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart' as m;
 import 'package:genui/genui.dart';
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
 import 'package:shadcn_flutter_genui/shadcn_flutter_genui.dart';
@@ -63,11 +62,9 @@ class _ChatPageState extends State<ChatPage> {
 
     // The shadcn_flutter catalog: the model may generate any of these widgets.
     //
-    // We register it under [basicCatalogId] (the well-known A2UI basic-catalog
-    // URI). Models emit that URI as the `catalogId` on createSurface by
-    // default, and the SurfaceController resolves surfaces by matching that id,
-    // so aligning the id here avoids "catalog not found" errors.
-    _catalog = GenCatalog.asCatalog().copyWith(catalogId: basicCatalogId);
+    // The catalog owns a stable ID and also accepts the standard basic-catalog
+    // IDs as aliases, so standard A2UI producers work without rewriting it.
+    _catalog = GenCatalog.asCatalog();
 
     _controller = SurfaceController(catalogs: [_catalog]);
     _transport = A2uiTransportAdapter(onSend: _sendAndReceive);
@@ -84,13 +81,13 @@ class _ChatPageState extends State<ChatPage> {
     // of spawning a fresh duplicate surface for every retry.
     _systemPrompt = PromptBuilder.custom(
       catalog: _catalog,
-      allowedOperations: SurfaceOperations.createAndUpdate(dataModel: false),
+      allowedOperations: SurfaceOperations.createAndUpdate(dataModel: true),
       systemPromptFragments: [
         'You are a friendly assistant demonstrating the shadcn_flutter GenUI '
             'catalog inside a chat app.',
         'Whenever it helps answer the user, render rich, interactive UI '
-            '(cards, forms, text fields, buttons, alerts, badges, sliders, '
-            'tabs, accordions) instead of describing it in prose.',
+            '(cards, text fields, buttons, choice pickers, sliders and tabs) '
+            'instead of describing it in prose.',
         'For a brand new answer, create a new surface. But if you receive an '
             'error message (e.g. code VALIDATION_FAILED) for a surface, do NOT '
             'create a new surface: fix the problem and re-send an '
@@ -222,10 +219,12 @@ class _ChatPageState extends State<ChatPage> {
     if (isErrorReport) {
       if (_errorRetries >= _maxErrorRetries) {
         _errorRetries = 0;
-        _append(_AssistantText(
-          'Stopped auto-retrying — the generated UI kept failing validation.',
-          isError: true,
-        ));
+        _append(
+          _AssistantText(
+            'Stopped auto-retrying — the generated UI kept failing validation.',
+            isError: true,
+          ),
+        );
         return;
       }
       _errorRetries++;
@@ -343,9 +342,7 @@ class _ChatPageState extends State<ChatPage> {
       return ChatGroup(
         color: colors.primary,
         alignment: AxisAlignmentDirectional.end,
-        type: ChatBubbleType.tail.copyWith(
-          position: () => AxisDirectional.end,
-        ),
+        type: ChatBubbleType.tail.copyWith(position: () => AxisDirectional.end),
         children: bubbles,
       );
     }
@@ -370,19 +367,14 @@ class _ChatPageState extends State<ChatPage> {
     switch (item) {
       case _UserText(:final text):
         return ChatBubble(
-          child: Text(
-            text,
-            style: TextStyle(color: colors.primaryForeground),
-          ),
+          child: Text(text, style: TextStyle(color: colors.primaryForeground)),
         );
       case _AssistantText(:final text, :final isError):
         return ChatBubble(
           color: isError ? colors.destructive : null,
           child: Text(
             text,
-            style: TextStyle(
-              color: isError ? Colors.white : colors.foreground,
-            ),
+            style: TextStyle(color: isError ? Colors.white : colors.foreground),
           ),
         );
       case _AssistantSurface(:final surfaceId):
@@ -390,11 +382,7 @@ class _ChatPageState extends State<ChatPage> {
           color: colors.card,
           type: PlainChatBubbleType(border: BorderSide(color: colors.border)),
           widthFactor: 0.85,
-          child: _MaterialHost(
-            child: Surface(
-              surfaceContext: _controller.contextFor(surfaceId),
-            ),
-          ),
+          child: Surface(surfaceContext: _controller.contextFor(surfaceId)),
         );
     }
   }
@@ -427,34 +415,6 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Provides a Material `Theme` + `Material` ancestor so the GenUI basic widgets
-/// (e.g. `Text`, and the error fallback) that call `Theme.of(context)` work,
-/// even though the host app is built on shadcn_flutter rather than Material.
-class _MaterialHost extends StatelessWidget {
-  const _MaterialHost({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return m.Theme(
-      data: m.ThemeData(
-        brightness: brightness,
-        useMaterial3: true,
-        colorScheme: m.ColorScheme.fromSeed(
-          seedColor: const m.Color(0xFF6366F1),
-          brightness: brightness,
-        ),
-      ),
-      child: m.Material(
-        type: m.MaterialType.transparency,
-        child: child,
       ),
     );
   }

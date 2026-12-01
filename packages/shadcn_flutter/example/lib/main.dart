@@ -67,21 +67,21 @@ class CounterPageState extends State<CounterPage> {
                     context,
                     DrawerConfiguration(
                       anchor: LinkedAnchor(#menuDrawer),
-                      builder: (context) {
-                        return Container(
-                          alignment: Alignment.center,
-                          constraints: const BoxConstraints(
-                            maxWidth: 300,
-                          ),
-                          child: const Text('Drawer'),
-                        );
-                      },
                       position: OverlayPosition.left,
                     ),
+                    builder: (context) {
+                      return Container(
+                        alignment: Alignment.center,
+                        constraints: const BoxConstraints(
+                          maxWidth: 300,
+                        ),
+                        child: const Text('Drawer'),
+                      );
+                    },
                   );
                 },
                 density: ButtonDensity.icon,
-                child: const Icon(Icons.menu),
+                child: const Icon(LucideIcons.menu),
               ),
             ),
           ],
@@ -95,20 +95,20 @@ class CounterPageState extends State<CounterPage> {
                     context,
                     SheetConfiguration(
                       anchor: LinkedAnchor(#searchSheet),
-                      builder: (context) {
-                        return Container(
-                          alignment: Alignment.center,
-                          constraints: const BoxConstraints(
-                            maxWidth: 200,
-                          ),
-                          child: const Text('Sheet'),
-                        );
-                      },
                       position: OverlayPosition.right,
                     ),
+                    builder: (context) {
+                      return Container(
+                        alignment: Alignment.center,
+                        constraints: const BoxConstraints(
+                          maxWidth: 200,
+                        ),
+                        child: const Text('Sheet'),
+                      );
+                    },
                   );
                 },
-                child: const Icon(Icons.search),
+                child: const Icon(LucideIcons.search),
               ),
             ),
           ],
@@ -125,9 +125,9 @@ class CounterPageState extends State<CounterPage> {
           },
           selectedKey: _selected,
           children: [
-            _buildButton('Home', Icons.home, const ValueKey(0)),
-            _buildButton('Explore', Icons.explore, const ValueKey(1)),
-            _buildButton('Library', Icons.library_music, const ValueKey(2)),
+            _buildButton('Home', LucideIcons.house, const ValueKey(0)),
+            _buildButton('Explore', LucideIcons.compass, const ValueKey(1)),
+            _buildButton('Library', LucideIcons.library, const ValueKey(2)),
           ],
         ),
       ],
@@ -147,7 +147,7 @@ class CounterPageState extends State<CounterPage> {
               PrimaryButton(
                 onPressed: _incrementCounter,
                 density: ButtonDensity.icon,
-                child: const Icon(Icons.add),
+                child: const Icon(LucideIcons.plus),
               ).p(),
             ],
           ),

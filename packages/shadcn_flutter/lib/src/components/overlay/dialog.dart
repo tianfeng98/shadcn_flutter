@@ -104,13 +104,8 @@ class ModalBackdropTheme extends ComponentThemeData {
   }
 
   @override
-  int get hashCode => Object.hash(
-        borderRadius,
-        padding,
-        barrierColor,
-        modal,
-        surfaceClip,
-      );
+  int get hashCode =>
+      Object.hash(borderRadius, padding, barrierColor, modal, surfaceClip);
 }
 
 /// A visual backdrop widget that creates modal-style overlays.
@@ -135,7 +130,8 @@ class ModalBackdropTheme extends ComponentThemeData {
 ///   child: MyDialogContent(),
 /// )
 /// ```
-class ModalBackdrop extends StatelessWidget {
+class ModalBackdrop extends StatelessWidget
+    implements Styleable<ModalBackdropTheme> {
   /// Determines if surface clipping should be enabled based on opacity.
   ///
   /// Returns `true` if [surfaceOpacity] is null or less than 1.0,
@@ -151,22 +147,31 @@ class ModalBackdrop extends StatelessWidget {
   final Widget child;
 
   /// Border radius for the backdrop cutout around the child.
+  @Deprecated('Use theme: ModalBackdropTheme(borderRadius: ...) instead.')
   final BorderRadiusGeometry? borderRadius;
 
   /// Padding around the child widget.
+  @Deprecated('Use theme: ModalBackdropTheme(padding: ...) instead.')
   final EdgeInsetsGeometry? padding;
 
   /// Color of the backdrop barrier.
+  @Deprecated('Use theme: ModalBackdropTheme(barrierColor: ...) instead.')
   final Color? barrierColor;
 
   /// Animation for fade in/out transitions.
   final Animation<double>? fadeAnimation;
 
   /// Whether the backdrop should behave as a modal.
+  @Deprecated('Use theme: ModalBackdropTheme(modal: ...) instead.')
   final bool? modal;
 
   /// Whether to apply surface clipping effects.
+  @Deprecated('Use theme: ModalBackdropTheme(surfaceClip: ...) instead.')
   final bool? surfaceClip;
+
+  /// {@macro shadcn_flutter.Styleable.theme}
+  @override
+  final ModalBackdropTheme? theme;
 
   /// Creates a [ModalBackdrop].
   ///
@@ -199,31 +204,38 @@ class ModalBackdrop extends StatelessWidget {
     this.padding,
     this.fadeAnimation,
     required this.child,
+    this.theme,
   });
 
   @override
   Widget build(BuildContext context) {
-    final compTheme = ComponentTheme.maybeOf<ModalBackdropTheme>(context);
+    final compTheme =
+        theme ?? ComponentTheme.maybeOf<ModalBackdropTheme>(context);
     final modal = styleValue(
-        widgetValue: this.modal,
-        themeValue: compTheme?.modal,
-        defaultValue: true);
+      widgetValue: this.modal,
+      themeValue: compTheme?.modal,
+      defaultValue: true,
+    );
     final surfaceClip = styleValue(
-        widgetValue: this.surfaceClip,
-        themeValue: compTheme?.surfaceClip,
-        defaultValue: true);
+      widgetValue: this.surfaceClip,
+      themeValue: compTheme?.surfaceClip,
+      defaultValue: true,
+    );
     final borderRadius = styleValue(
-        widgetValue: this.borderRadius,
-        themeValue: compTheme?.borderRadius,
-        defaultValue: BorderRadius.zero);
+      widgetValue: this.borderRadius,
+      themeValue: compTheme?.borderRadius,
+      defaultValue: BorderRadius.zero,
+    );
     final padding = styleValue(
-        widgetValue: this.padding,
-        themeValue: compTheme?.padding,
-        defaultValue: EdgeInsets.zero);
+      widgetValue: this.padding,
+      themeValue: compTheme?.padding,
+      defaultValue: EdgeInsets.zero,
+    );
     final barrierColor = styleValue(
-        widgetValue: this.barrierColor,
-        themeValue: compTheme?.barrierColor,
-        defaultValue: const Color.fromRGBO(0, 0, 0, 0.8));
+      widgetValue: this.barrierColor,
+      themeValue: compTheme?.barrierColor,
+      defaultValue: const Color.fromRGBO(0, 0, 0, 0.8),
+    );
     if (!modal) {
       return child;
     }
@@ -239,10 +251,7 @@ class ModalBackdrop extends StatelessWidget {
       ),
     );
     if (fadeAnimation != null) {
-      paintWidget = FadeTransition(
-        opacity: fadeAnimation!,
-        child: paintWidget,
-      );
+      paintWidget = FadeTransition(opacity: fadeAnimation!, child: paintWidget);
     }
     return RepaintBoundary(
       child: Stack(
@@ -250,18 +259,10 @@ class ModalBackdrop extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           if (!surfaceClip)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: paintWidget,
-              ),
-            ),
+            Positioned.fill(child: IgnorePointer(child: paintWidget)),
           child,
           if (surfaceClip)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: paintWidget,
-              ),
-            ),
+            Positioned.fill(child: IgnorePointer(child: paintWidget)),
         ],
       ),
     );
@@ -398,10 +399,10 @@ class ModalContainer extends StatelessWidget {
       filled: filled,
       fillColor: fillColor,
       boxShadow: fullScreenMode == true ? const [] : boxShadow,
-      padding: padding,
       surfaceOpacity: surfaceOpacity,
       surfaceBlur: surfaceBlur,
       duration: duration,
+      theme: CardTheme(padding: padding),
       child: child,
     );
   }
@@ -502,20 +503,19 @@ class SurfaceBarrierPainter extends CustomPainter {
       rect = _padRect(rect);
       Path path = Path()
         ..addRect(bigOffset & bigScreen)
-        ..addRRect(RRect.fromRectAndCorners(
-          rect,
-          topLeft: borderRadius.topLeft,
-          topRight: borderRadius.topRight,
-          bottomLeft: borderRadius.bottomLeft,
-          bottomRight: borderRadius.bottomRight,
-        ));
+        ..addRRect(
+          RRect.fromRectAndCorners(
+            rect,
+            topLeft: borderRadius.topLeft,
+            topRight: borderRadius.topRight,
+            bottomLeft: borderRadius.bottomLeft,
+            bottomRight: borderRadius.bottomRight,
+          ),
+        );
       path.fillType = PathFillType.evenOdd;
       canvas.clipPath(path);
     }
-    canvas.drawRect(
-      bigOffset & bigScreen,
-      paint,
-    );
+    canvas.drawRect(bigOffset & bigScreen, paint);
   }
 
   @override
@@ -584,44 +584,72 @@ class DialogRoute<T> extends RawDialogRoute<T> {
     this.fullScreen = false,
     this.data,
   }) : super(
-          pageBuilder: (BuildContext buildContext, Animation<double> animation,
-              Animation<double> secondaryAnimation) {
-            final Widget pageChild = Builder(
-              builder: (context) {
-                final theme = Theme.of(context);
-                final scaling = theme.scaling;
-                final densityContainerPadding =
-                    theme.density.baseContainerPadding * scaling;
-                return Padding(
-                  padding: fullScreen
-                      ? EdgeInsets.zero
-                      : EdgeInsets.all(densityContainerPadding),
-                  child: builder(context),
-                );
-              },
-            );
-            Widget dialog = themes?.wrap(pageChild) ?? pageChild;
-            if (data != null) {
-              dialog = data.wrap(dialog);
-            }
-            if (useSafeArea) {
-              dialog = SafeArea(child: dialog);
-            }
-            return dialog;
-          },
-          barrierLabel: barrierLabel ?? 'Dismiss',
-          transitionDuration: const Duration(milliseconds: 150),
-        );
+         pageBuilder:
+             (
+               BuildContext buildContext,
+               Animation<double> animation,
+               Animation<double> secondaryAnimation,
+             ) {
+               final Widget pageChild = Builder(
+                 builder: (context) {
+                   final theme = Theme.of(context);
+                   final scaling = theme.scaling;
+                   final densityContainerPadding =
+                       theme.density.baseContainerPadding * scaling;
+                   return Padding(
+                     padding: fullScreen
+                         ? EdgeInsets.zero
+                         : EdgeInsets.all(densityContainerPadding),
+                     child: builder(context),
+                   );
+                 },
+               );
+               Widget dialog = themes?.wrap(pageChild) ?? pageChild;
+               if (data != null) {
+                 dialog = data.wrap(dialog);
+               }
+               if (useSafeArea) {
+                 dialog = SafeArea(child: dialog);
+               }
+               return dialog;
+             },
+         barrierLabel: barrierLabel ?? 'Dismiss',
+         transitionDuration: const Duration(milliseconds: 150),
+       );
 }
 
+/// Builds the enter and exit transition for a shadcn dialog.
+///
+/// The dialog scales up from 70% while fading in, easing out on the way in and
+/// in on the way out. A [fullScreen] dialog fills the screen and advertises
+/// itself to descendants through [ModalContainer.kFullScreenMode]; otherwise it
+/// is positioned by [alignment].
+///
+/// This is the default used by [DialogRoute]; pass it to
+/// [RawDialogRoute.transitionBuilder] to match shadcn dialogs elsewhere.
+///
+/// Parameters:
+/// - [context] (`BuildContext`, required): Build context.
+/// - [borderRadius] (`BorderRadiusGeometry`, required): Corner radius of the
+///   dialog surface.
+/// - [alignment] (`AlignmentGeometry`, required): Where a non-fullscreen dialog
+///   sits on screen.
+/// - [animation] (`Animation<double>`, required): Drives this dialog.
+/// - [secondaryAnimation] (`Animation<double>`, required): Drives this dialog as
+///   another route covers it.
+/// - [fullScreen] (`bool`, required): Whether the dialog fills the screen.
+/// - [child] (`Widget`, required): The dialog content.
+///
+/// Returns: the transitioned dialog.
 Widget buildShadcnDialogTransitions(
-    BuildContext context,
-    BorderRadiusGeometry borderRadius,
-    AlignmentGeometry alignment,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    bool fullScreen,
-    Widget child) {
+  BuildContext context,
+  BorderRadiusGeometry borderRadius,
+  AlignmentGeometry alignment,
+  Animation<double> animation,
+  Animation<double> secondaryAnimation,
+  bool fullScreen,
+  Widget child,
+) {
   var scaleTransition = ScaleTransition(
     scale: CurvedAnimation(
       parent: animation.drive(Tween<double>(begin: 0.7, end: 1.0)),
@@ -629,32 +657,34 @@ Widget buildShadcnDialogTransitions(
       reverseCurve: Curves.easeIn,
     ),
     child: FadeTransition(
-      opacity: CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOut,
-      ),
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
       child: child,
     ),
   );
   return FocusScope(
     child: fullScreen
         ? MultiModel(
-            data: const [
-              Model(ModalContainer.kFullScreenMode, true),
-            ],
+            data: const [Model(ModalContainer.kFullScreenMode, true)],
             child: scaleTransition,
           )
-        : Align(
-            alignment: alignment,
-            child: scaleTransition,
-          ),
+        : Align(alignment: alignment, child: scaleTransition),
   );
 }
 
+/// Bridges a [DialogRoute] to the overlay API used by the rest of the package.
+///
+/// Wrapping dialog content in this widget publishes an [OverlayCompleter] to
+/// descendants, so content shown through `showDialog` can call [closeOverlay]
+/// to dismiss itself and return a result, exactly as it would inside a
+/// [PopoverConfiguration] or [DrawerConfiguration] overlay.
 class DialogOverlayContent<T> extends StatefulWidget {
+  /// The route this dialog is running on, used to pop it and carry the result.
   final DialogRoute<T> route;
+
+  /// The dialog content.
   final Widget child;
 
+  /// Creates a [DialogOverlayContent].
   const DialogOverlayContent({
     super.key,
     required this.route,
@@ -666,6 +696,7 @@ class DialogOverlayContent<T> extends StatefulWidget {
       DialogOverlayContentState<T>();
 }
 
+/// State for [DialogOverlayContent], which owns the [OverlayCompleter] adapter.
 class DialogOverlayContentState<T> extends State<DialogOverlayContent<T>> {
   late final _DialogOverlayContentCompleter<T> _completerAdapter =
       _DialogOverlayContentCompleter<T>(widget.route);
@@ -740,281 +771,11 @@ class _DialogOverlayContentCompleter<T> extends OverlayCompleter<T> {
   Future<void> get animationFuture => route.completed.then((_) {});
 }
 
-/// Overlay handler that manages dialog display using the navigation stack.
-///
-/// Provides a standardized way to show dialogs through the overlay system
-/// with proper theme inheritance, animation handling, and modal behavior.
-/// Integrates with the shadcn_flutter overlay architecture for consistent
-/// dialog management across the application.
-///
-/// Features:
-/// - Navigation-based dialog management
-/// - Theme and data inheritance
-/// - Configurable modal barriers
-/// - Animation integration
-/// - Proper focus management
-///
-/// Example:
-/// ```dart
-/// const DialogOverlayHandler().show<String>(
-///   context: context,
-///   alignment: Alignment.center,
-///   builder: (context) => MyCustomDialog(),
-/// );
-/// ```
-class DialogOverlayHandler extends OverlayHandler {
-  /// Checks if the current context is within a dialog overlay.
-  ///
-  /// Returns `true` if the context is inside a dialog managed by
-  /// this overlay handler.
-  static bool isDialogOverlay(BuildContext context) {
-    return Model.maybeOf<bool>(context, #shadcn_flutter_dialog_overlay) == true;
-  }
-
-  /// Creates a [DialogOverlayHandler].
-  ///
-  /// Example:
-  /// ```dart
-  /// const DialogOverlayHandler()
-  /// ```
-  const DialogOverlayHandler();
-  @override
-  OverlayCompleter<T> show<T>({
-    required BuildContext context,
-    required AlignmentGeometry alignment,
-    required WidgetBuilder builder,
-    Offset? position,
-    AlignmentGeometry? anchorAlignment,
-    PopoverConstraint widthConstraint = PopoverConstraint.flexible,
-    PopoverConstraint heightConstraint = PopoverConstraint.flexible,
-    Key? key,
-    bool rootOverlay = true,
-    bool modal = true,
-    bool barrierDismissable = true,
-    Clip clipBehavior = Clip.none,
-    Object? regionGroupId,
-    Offset? offset,
-    AlignmentGeometry? transitionAlignment,
-    EdgeInsetsGeometry? margin,
-    bool follow = true,
-    bool consumeOutsideTaps = true,
-    Anchor? anchor,
-    ValueChanged<PopoverOverlayWidgetState>? onTickFollow,
-    bool allowInvertHorizontal = true,
-    bool allowInvertVertical = true,
-    bool dismissBackdropFocus = true,
-    Duration? showDuration,
-    Duration? dismissDuration,
-    OverlayBarrier? overlayBarrier,
-  }) {
-    var navigatorState = Navigator.of(
-      context,
-      rootNavigator: rootOverlay,
-    );
-    final CapturedThemes themes =
-        InheritedTheme.capture(from: context, to: navigatorState.context);
-    final CapturedData data =
-        Data.capture(from: context, to: navigatorState.context);
-    var dialogRoute = DialogRoute<T>(
-      context: context,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final surfaceOpacity = theme.surfaceOpacity;
-        var child = DialogOverlayContent(
-          route: ModalRoute.of(context) as DialogRoute<T>,
-          child: Builder(builder: (context) {
-            return builder(context);
-          }),
-        );
-        if (overlayBarrier != null) {
-          return MultiModel(
-            data: const [
-              Model(#shadcn_flutter_dialog_overlay, true),
-            ],
-            child: ModalBackdrop(
-              modal: modal,
-              surfaceClip: ModalBackdrop.shouldClipSurface(surfaceOpacity),
-              borderRadius: overlayBarrier.borderRadius,
-              padding: overlayBarrier.padding,
-              barrierColor: overlayBarrier.barrierColor ??
-                  const Color.fromRGBO(0, 0, 0, 0.8),
-              child: child,
-            ),
-          );
-        }
-        return MultiModel(
-          data: const [
-            Model(#shadcn_flutter_dialog_overlay, true),
-          ],
-          child: child,
-        );
-      },
-      themes: themes,
-      barrierDismissible: barrierDismissable,
-      barrierColor: overlayBarrier == null
-          ? const Color.fromRGBO(0, 0, 0, 0.8)
-          : Colors.transparent,
-      barrierLabel: 'Dismiss',
-      useSafeArea: true,
-      data: data,
-      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return buildShadcnDialogTransitions(
-          context,
-          BorderRadius.zero,
-          Alignment.center,
-          animation,
-          secondaryAnimation,
-          false,
-          child,
-        );
-      },
-      alignment: Alignment.center,
-    );
-    navigatorState.push(
-      dialogRoute,
-    );
-    return DialogOverlayCompleter(dialogRoute);
-  }
-}
-
-/// Full-screen variant of the dialog overlay handler.
-///
-/// Similar to [DialogOverlayHandler] but specifically designed for full-screen
-/// modal presentations. Removes padding and adjusts styling to fill the entire
-/// screen while maintaining proper overlay management and animation behavior.
-///
-/// Features:
-/// - Full-screen modal presentation
-/// - Edge-to-edge content display
-/// - Maintained overlay architecture
-/// - Proper animation handling
-/// - Theme inheritance
-///
-/// Example:
-/// ```dart
-/// const FullScreenDialogOverlayHandler().show<bool>(
-///   context: context,
-///   alignment: Alignment.center,
-///   builder: (context) => FullScreenForm(),
-/// );
-/// ```
-class FullScreenDialogOverlayHandler extends OverlayHandler {
-  /// Checks if the current context is within a dialog overlay.
-  ///
-  /// Returns `true` if the context is inside a dialog managed by
-  /// this overlay handler.
-  static bool isDialogOverlay(BuildContext context) {
-    return Model.maybeOf<bool>(context, #shadcn_flutter_dialog_overlay) == true;
-  }
-
-  /// Creates a [FullScreenDialogOverlayHandler].
-  ///
-  /// Example:
-  /// ```dart
-  /// const FullScreenDialogOverlayHandler()
-  /// ```
-  const FullScreenDialogOverlayHandler();
-  @override
-  OverlayCompleter<T> show<T>({
-    required BuildContext context,
-    required AlignmentGeometry alignment,
-    required WidgetBuilder builder,
-    Offset? position,
-    AlignmentGeometry? anchorAlignment,
-    PopoverConstraint widthConstraint = PopoverConstraint.flexible,
-    PopoverConstraint heightConstraint = PopoverConstraint.flexible,
-    Key? key,
-    bool rootOverlay = true,
-    bool modal = true,
-    bool barrierDismissable = true,
-    Clip clipBehavior = Clip.none,
-    Object? regionGroupId,
-    Offset? offset,
-    AlignmentGeometry? transitionAlignment,
-    EdgeInsetsGeometry? margin,
-    bool follow = true,
-    bool consumeOutsideTaps = true,
-    Anchor? anchor,
-    ValueChanged<PopoverOverlayWidgetState>? onTickFollow,
-    bool allowInvertHorizontal = true,
-    bool allowInvertVertical = true,
-    bool dismissBackdropFocus = true,
-    Duration? showDuration,
-    Duration? dismissDuration,
-    OverlayBarrier? overlayBarrier,
-  }) {
-    var navigatorState = Navigator.of(
-      context,
-      rootNavigator: rootOverlay,
-    );
-    final CapturedThemes themes =
-        InheritedTheme.capture(from: context, to: navigatorState.context);
-    final CapturedData data =
-        Data.capture(from: context, to: navigatorState.context);
-    var dialogRoute = DialogRoute<T>(
-      context: context,
-      fullScreen: true,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final surfaceOpacity = theme.surfaceOpacity;
-        var child = DialogOverlayContent(
-          route: ModalRoute.of(context) as DialogRoute<T>,
-          child: Builder(builder: (context) {
-            return builder(context);
-          }),
-        );
-        if (overlayBarrier != null) {
-          return MultiModel(
-            data: const [
-              Model(#shadcn_flutter_dialog_overlay, true),
-            ],
-            child: ModalBackdrop(
-              modal: modal,
-              surfaceClip: ModalBackdrop.shouldClipSurface(surfaceOpacity),
-              borderRadius: overlayBarrier.borderRadius,
-              padding: overlayBarrier.padding,
-              barrierColor: overlayBarrier.barrierColor ??
-                  const Color.fromRGBO(0, 0, 0, 0.8),
-              child: child,
-            ),
-          );
-        }
-        return MultiModel(
-          data: const [
-            Model(#shadcn_flutter_dialog_overlay, true),
-          ],
-          child: child,
-        );
-      },
-      themes: themes,
-      barrierDismissible: barrierDismissable,
-      barrierColor: overlayBarrier == null
-          ? const Color.fromRGBO(0, 0, 0, 0.8)
-          : Colors.transparent,
-      barrierLabel: 'Dismiss',
-      useSafeArea: true,
-      data: data,
-      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return buildShadcnDialogTransitions(
-          context,
-          BorderRadius.zero,
-          Alignment.center,
-          animation,
-          secondaryAnimation,
-          true,
-          child,
-        );
-      },
-      alignment: Alignment.center,
-    );
-    navigatorState.push(
-      dialogRoute,
-    );
-    return DialogOverlayCompleter(dialogRoute);
-  }
-}
+// Dialog overlays are presented via [DialogConfiguration] (see
+// overlay_configuration.dart), which owns this presentation logic directly.
+// Use `OverlayConfiguration.maybeOf(context) is DialogConfiguration` to
+// check whether the current context is inside a dialog overlay, and
+// `DialogConfiguration(fullScreen: true)` for a full-screen dialog.
 
 /// Completer that manages the lifecycle of a dialog overlay.
 ///
@@ -1059,9 +820,9 @@ class DialogOverlayCompleter<T> extends OverlayCompleter<T> {
 
   @override
   Future<T> get future => route.popped.then((value) {
-        assert(value is T, 'Dialog route was closed without returning a value');
-        return value as T;
-      });
+    assert(value is T, 'Dialog route was closed without returning a value');
+    return value as T;
+  });
 
   @override
   bool get isAnimationCompleted => route.animation?.isCompleted ?? true;

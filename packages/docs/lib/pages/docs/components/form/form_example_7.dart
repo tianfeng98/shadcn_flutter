@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
+import 'package:gap/gap.dart';
 
 /// Demonstrates IgnoreForm to exclude widgets from form participation.
 ///
@@ -22,25 +23,26 @@ class FormExample7 extends StatelessWidget {
       width: 480,
       child: Form(
         onSubmit: (context, values) {
-          String json = jsonEncode(values.map((key, value) {
-            return MapEntry(key.key, value);
-          }));
+          String json = jsonEncode(
+            values.map((key, value) {
+              return MapEntry(key.key, value);
+            }),
+          );
           showOverlay(
             context,
-            DialogConfiguration(
-              builder: (context) {
-                return AlertDialog(
-                  title: const Text('Submitted Values'),
-                  content: Text(json),
-                  actions: [
-                    PrimaryButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Close'),
-                    ),
-                  ],
-                );
-              },
-            ),
+            DialogConfiguration(),
+            builder: (context) {
+              return AlertDialog(
+                title: const Text('Submitted Values'),
+                content: Text(json),
+                actions: [
+                  PrimaryButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Close'),
+                  ),
+                ],
+              );
+            },
           );
         },
         child: Column(
@@ -56,9 +58,7 @@ class FormExample7 extends StatelessWidget {
                   // This TextField is wrapped in IgnoreForm, so it does NOT
                   // participate in form validation or submission.
                   child: IgnoreForm(
-                    child: TextField(
-                      placeholder: Text('Type to search...'),
-                    ),
+                    child: TextField(placeholder: Text('Type to search...')),
                   ),
                 ),
                 // These fields participate in the form normally.

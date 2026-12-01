@@ -7,12 +7,7 @@ void main() {
   group('Switch', () {
     testWidgets('renders with initial value', (tester) async {
       await tester.pumpWidget(
-        SimpleApp(
-          child: Switch(
-            value: true,
-            onChanged: (value) {},
-          ),
-        ),
+        SimpleApp(child: Switch(value: true, onChanged: (value) {})),
       );
 
       expect(find.byType(Switch), findsOneWidget);
@@ -67,17 +62,32 @@ void main() {
 
       expect(currentValue, isFalse);
     });
+
+    testWidgets('positions the thumb from the directional start edge', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        SimpleApp(
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Switch(value: true, onChanged: (value) {}),
+          ),
+        ),
+      );
+
+      final position = tester.widget<AnimatedPositionedDirectional>(
+        find.byType(AnimatedPositionedDirectional),
+      );
+      expect(position.start, isNotNull);
+      expect(position.end, isNull);
+    });
   });
 
   group('ControlledSwitch', () {
     testWidgets('works with controller', (tester) async {
       final controller = SwitchController(false);
       await tester.pumpWidget(
-        SimpleApp(
-          child: ControlledSwitch(
-            controller: controller,
-          ),
-        ),
+        SimpleApp(child: ControlledSwitch(controller: controller)),
       );
 
       expect(find.byType(Switch), findsOneWidget);
@@ -92,11 +102,7 @@ void main() {
 
     testWidgets('works with initialValue', (tester) async {
       await tester.pumpWidget(
-        SimpleApp(
-          child: ControlledSwitch(
-            initialValue: true,
-          ),
-        ),
+        SimpleApp(child: ControlledSwitch(initialValue: true)),
       );
 
       expect(find.byType(Switch), findsOneWidget);

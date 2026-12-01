@@ -15,17 +15,46 @@ class SelectTheme extends ComponentThemeData {
   /// Constraints for the popup menu size.
   final BoxConstraints? popupConstraints;
 
-  /// Alignment of the popover relative to the anchor.
-  final AlignmentGeometry? popoverAlignment;
+  /// Overrides the [OverlayConfiguration] used to present the popup, when
+  /// not overridden per-instance by [SelectBase.overlayConfiguration].
+  final OverlayConfiguration? overlayConfiguration;
 
-  /// Anchor alignment for the popover.
-  final AlignmentGeometry? popoverAnchorAlignment;
+  /// Whether the popup may adapt to a different presentation on mobile
+  /// platforms (see [showOverlay]'s `adaptive` parameter), when not
+  /// overridden per-instance by [SelectBase.adaptiveOverlay].
+  final bool? adaptiveOverlay;
 
   /// Border radius for select items.
   final BorderRadiusGeometry? borderRadius;
 
   /// Padding inside select items.
   final EdgeInsetsGeometry? padding;
+
+  /// Overrides the decoration of the select trigger.
+  ///
+  /// Resolved per [WidgetState], so a single delegate covers the idle, hovered,
+  /// focused and disabled appearance — border color, background color and
+  /// anything else a [BoxDecoration] carries. It receives the decoration the
+  /// trigger would otherwise use, so it can adjust rather than replace it:
+  ///
+  /// ```dart
+  /// SelectTheme(
+  ///   decoration: (context, states, value) {
+  ///     final decoration = value as BoxDecoration;
+  ///     return decoration.copyWith(
+  ///       border: Border.all(
+  ///         color: states.contains(WidgetState.focused)
+  ///             ? Colors.blue
+  ///             : Colors.gray,
+  ///       ),
+  ///     );
+  ///   },
+  /// )
+  /// ```
+  ///
+  /// Applied after [borderRadius], so a delegate that rewrites the border
+  /// radius wins over it.
+  final WidgetStatePropertyDelegate<Decoration>? decoration;
 
   /// Whether to disable hover effects on items.
   final bool? disableHoverEffect;
@@ -39,10 +68,11 @@ class SelectTheme extends ComponentThemeData {
   /// Creates a select theme.
   const SelectTheme({
     this.popupConstraints,
-    this.popoverAlignment,
-    this.popoverAnchorAlignment,
+    this.overlayConfiguration,
+    this.adaptiveOverlay,
     this.borderRadius,
     this.padding,
+    this.decoration,
     this.disableHoverEffect,
     this.canUnselect,
     this.autoClosePopover,
@@ -51,30 +81,35 @@ class SelectTheme extends ComponentThemeData {
   /// Creates a copy of this theme with the given fields replaced.
   SelectTheme copyWith({
     ValueGetter<BoxConstraints?>? popupConstraints,
-    ValueGetter<AlignmentGeometry?>? popoverAlignment,
-    ValueGetter<AlignmentGeometry?>? popoverAnchorAlignment,
+    ValueGetter<OverlayConfiguration?>? overlayConfiguration,
+    ValueGetter<bool?>? adaptiveOverlay,
     ValueGetter<BorderRadiusGeometry?>? borderRadius,
     ValueGetter<EdgeInsetsGeometry?>? padding,
+    ValueGetter<WidgetStatePropertyDelegate<Decoration>?>? decoration,
     ValueGetter<bool?>? disableHoverEffect,
     ValueGetter<bool?>? canUnselect,
     ValueGetter<bool?>? autoClosePopover,
   }) {
     return SelectTheme(
-      popupConstraints:
-          popupConstraints == null ? this.popupConstraints : popupConstraints(),
-      popoverAlignment:
-          popoverAlignment == null ? this.popoverAlignment : popoverAlignment(),
-      popoverAnchorAlignment: popoverAnchorAlignment == null
-          ? this.popoverAnchorAlignment
-          : popoverAnchorAlignment(),
+      popupConstraints: popupConstraints == null
+          ? this.popupConstraints
+          : popupConstraints(),
+      overlayConfiguration: overlayConfiguration == null
+          ? this.overlayConfiguration
+          : overlayConfiguration(),
+      adaptiveOverlay: adaptiveOverlay == null
+          ? this.adaptiveOverlay
+          : adaptiveOverlay(),
       borderRadius: borderRadius == null ? this.borderRadius : borderRadius(),
       padding: padding == null ? this.padding : padding(),
+      decoration: decoration == null ? this.decoration : decoration(),
       disableHoverEffect: disableHoverEffect == null
           ? this.disableHoverEffect
           : disableHoverEffect(),
       canUnselect: canUnselect == null ? this.canUnselect : canUnselect(),
-      autoClosePopover:
-          autoClosePopover == null ? this.autoClosePopover : autoClosePopover(),
+      autoClosePopover: autoClosePopover == null
+          ? this.autoClosePopover
+          : autoClosePopover(),
     );
   }
 
@@ -82,10 +117,11 @@ class SelectTheme extends ComponentThemeData {
   bool operator ==(Object other) {
     return other is SelectTheme &&
         other.popupConstraints == popupConstraints &&
-        other.popoverAlignment == popoverAlignment &&
-        other.popoverAnchorAlignment == popoverAnchorAlignment &&
+        other.overlayConfiguration == overlayConfiguration &&
+        other.adaptiveOverlay == adaptiveOverlay &&
         other.borderRadius == borderRadius &&
         other.padding == padding &&
+        other.decoration == decoration &&
         other.disableHoverEffect == disableHoverEffect &&
         other.canUnselect == canUnselect &&
         other.autoClosePopover == autoClosePopover;
@@ -93,15 +129,16 @@ class SelectTheme extends ComponentThemeData {
 
   @override
   int get hashCode => Object.hash(
-        popupConstraints,
-        popoverAlignment,
-        popoverAnchorAlignment,
-        borderRadius,
-        padding,
-        disableHoverEffect,
-        canUnselect,
-        autoClosePopover,
-      );
+    popupConstraints,
+    overlayConfiguration,
+    adaptiveOverlay,
+    borderRadius,
+    padding,
+    decoration,
+    disableHoverEffect,
+    canUnselect,
+    autoClosePopover,
+  );
 }
 
 /// Controller for managing [ControlledSelect] state programmatically.
@@ -202,15 +239,15 @@ class ControlledSelect<T> extends StatelessWidget
   @override
   final BoxConstraints? popupConstraints;
   @override
-  final PopoverConstraint popupWidthConstraint;
+  final OverlayConfiguration? overlayConfiguration;
+  @override
+  final bool? adaptiveOverlay;
   @override
   final BorderRadiusGeometry? borderRadius;
   @override
   final EdgeInsetsGeometry? padding;
   @override
-  final AlignmentGeometry popoverAlignment;
-  @override
-  final AlignmentGeometry? popoverAnchorAlignment;
+  final WidgetStatePropertyDelegate<Decoration>? decoration;
   @override
   final bool disableHoverEffect;
   @override
@@ -249,11 +286,10 @@ class ControlledSelect<T> extends StatelessWidget
   /// - [focusNode] (FocusNode?, optional): custom focus node for keyboard handling
   /// - [constraints] (BoxConstraints?, optional): size constraints for select widget
   /// - [popupConstraints] (BoxConstraints?, optional): size constraints for popup
-  /// - [popupWidthConstraint] (PopoverConstraint, default: anchorFixedSize): popup width behavior
+  /// - [overlayConfiguration] (OverlayConfiguration?, optional): overrides the popup presentation
   /// - [borderRadius] (BorderRadiusGeometry?, optional): override select border radius
   /// - [padding] (EdgeInsetsGeometry?, optional): override internal padding
-  /// - [popoverAlignment] (AlignmentGeometry, default: topCenter): popup alignment
-  /// - [popoverAnchorAlignment] (AlignmentGeometry?, optional): anchor alignment
+  /// - [decoration] (`WidgetStatePropertyDelegate<Decoration>?`, optional): override the trigger decoration per state
   /// - [disableHoverEffect] (bool, default: false): disable item hover effects
   /// - [canUnselect] (bool, default: false): allow deselecting current item
   /// - [autoClosePopover] (bool, default: true): close popup after selection
@@ -263,6 +299,7 @@ class ControlledSelect<T> extends StatelessWidget
   /// - [valueSelectionPredicate] (`SelectValueSelectionPredicate<T>?`, optional): selection validation
   /// - [showValuePredicate] (`Predicate<T>?`, optional): visibility filter for values
   /// - [expandIcon] (Widget): The expand icon for the select, defaults to SelectExpandIcon widget
+  /// - [adaptiveOverlay] (bool?, optional): whether `adaptiveConversion` runs for this overlay
   ///
   /// Example:
   /// ```dart
@@ -287,11 +324,10 @@ class ControlledSelect<T> extends StatelessWidget
     this.focusNode,
     this.constraints,
     this.popupConstraints,
-    this.popupWidthConstraint = PopoverConstraint.anchorFixedSize,
+    this.overlayConfiguration,
     this.borderRadius,
     this.padding,
-    this.popoverAlignment = Alignment.topCenter,
-    this.popoverAnchorAlignment,
+    this.decoration,
     this.disableHoverEffect = false,
     this.canUnselect = false,
     this.autoClosePopover = true,
@@ -301,6 +337,7 @@ class ControlledSelect<T> extends StatelessWidget
     this.valueSelectionHandler,
     this.valueSelectionPredicate,
     this.showValuePredicate,
+    this.adaptiveOverlay,
   });
 
   @override
@@ -317,12 +354,11 @@ class ControlledSelect<T> extends StatelessWidget
           focusNode: focusNode,
           constraints: constraints,
           popupConstraints: popupConstraints,
-          popupWidthConstraint: popupWidthConstraint,
+          overlayConfiguration: overlayConfiguration,
           value: data.value,
           borderRadius: borderRadius,
           padding: padding,
-          popoverAlignment: popoverAlignment,
-          popoverAnchorAlignment: popoverAnchorAlignment,
+          decoration: decoration,
           disableHoverEffect: disableHoverEffect,
           canUnselect: canUnselect,
           autoClosePopover: autoClosePopover,
@@ -332,6 +368,7 @@ class ControlledSelect<T> extends StatelessWidget
           valueSelectionPredicate: valueSelectionPredicate,
           showValuePredicate: showValuePredicate,
           popup: popup,
+          adaptiveOverlay: adaptiveOverlay,
         );
       },
       initialValue: initialValue,
@@ -443,15 +480,15 @@ class ControlledMultiSelect<T> extends StatelessWidget
   @override
   final BoxConstraints? popupConstraints;
   @override
-  final PopoverConstraint popupWidthConstraint;
+  final OverlayConfiguration? overlayConfiguration;
+  @override
+  final bool? adaptiveOverlay;
   @override
   final BorderRadiusGeometry? borderRadius;
   @override
   final EdgeInsetsGeometry? padding;
   @override
-  final AlignmentGeometry popoverAlignment;
-  @override
-  final AlignmentGeometry? popoverAnchorAlignment;
+  final WidgetStatePropertyDelegate<Decoration>? decoration;
   @override
   final bool disableHoverEffect;
   @override
@@ -462,8 +499,8 @@ class ControlledMultiSelect<T> extends StatelessWidget
   final SelectPopupBuilder popup;
   @override
   SelectValueBuilder<Iterable<T>> get itemBuilder => (context, value) {
-        return MultiSelect._buildItem(multiItemBuilder, context, value);
-      };
+    return MultiSelect._buildItem(multiItemBuilder, context, value);
+  };
   @override
   final SelectValueSelectionHandler<Iterable<T>>? valueSelectionHandler;
   @override
@@ -495,11 +532,10 @@ class ControlledMultiSelect<T> extends StatelessWidget
   /// - [focusNode] (FocusNode?, optional): custom focus node for keyboard handling
   /// - [constraints] (BoxConstraints?, optional): size constraints for select widget
   /// - [popupConstraints] (BoxConstraints?, optional): size constraints for popup
-  /// - [popupWidthConstraint] (PopoverConstraint, default: anchorFixedSize): popup width behavior
+  /// - [overlayConfiguration] (OverlayConfiguration?, optional): overrides the popup presentation
   /// - [borderRadius] (BorderRadiusGeometry?, optional): override select border radius
   /// - [padding] (EdgeInsetsGeometry?, optional): override internal padding
-  /// - [popoverAlignment] (AlignmentGeometry, default: topCenter): popup alignment
-  /// - [popoverAnchorAlignment] (AlignmentGeometry?, optional): anchor alignment
+  /// - [decoration] (`WidgetStatePropertyDelegate<Decoration>?`, optional): override the trigger decoration per state
   /// - [disableHoverEffect] (bool, default: false): disable item hover effects
   /// - [canUnselect] (bool, default: false): allow deselecting all items
   /// - [autoClosePopover] (bool, default: false): close popup after each selection
@@ -510,6 +546,7 @@ class ControlledMultiSelect<T> extends StatelessWidget
   /// - [valueSelectionPredicate] (`SelectValueSelectionPredicate<Iterable<T>>?`, optional): selection validation
   /// - [showValuePredicate] (`Predicate<Iterable<T>>?`, optional): visibility filter for values
   /// - [expandIcon] (Widget): The expand icon for the select, defaults to SelectExpandIcon widget
+  /// - [adaptiveOverlay] (bool?, optional): whether `adaptiveConversion` runs for this overlay
   ///
   /// Example:
   /// ```dart
@@ -539,11 +576,10 @@ class ControlledMultiSelect<T> extends StatelessWidget
     this.focusNode,
     this.constraints,
     this.popupConstraints,
-    this.popupWidthConstraint = PopoverConstraint.anchorFixedSize,
+    this.overlayConfiguration,
     this.borderRadius,
     this.padding,
-    this.popoverAlignment = Alignment.topCenter,
-    this.popoverAnchorAlignment,
+    this.decoration,
     this.disableHoverEffect = false,
     this.canUnselect = true,
     this.autoClosePopover = false,
@@ -553,6 +589,7 @@ class ControlledMultiSelect<T> extends StatelessWidget
     required SelectValueBuilder<T> itemBuilder,
     this.valueSelectionHandler,
     this.valueSelectionPredicate,
+    this.adaptiveOverlay,
   }) : multiItemBuilder = itemBuilder;
 
   @override
@@ -570,11 +607,10 @@ class ControlledMultiSelect<T> extends StatelessWidget
       focusNode: focusNode,
       constraints: constraints,
       popupConstraints: popupConstraints,
-      popupWidthConstraint: popupWidthConstraint,
+      overlayConfiguration: overlayConfiguration,
       borderRadius: borderRadius,
       padding: padding,
-      popoverAlignment: popoverAlignment,
-      popoverAnchorAlignment: popoverAnchorAlignment,
+      decoration: decoration,
       disableHoverEffect: disableHoverEffect,
       canUnselect: canUnselect,
       autoClosePopover: autoClosePopover,
@@ -587,6 +623,7 @@ class ControlledMultiSelect<T> extends StatelessWidget
           valueSelectionHandler ?? _defaultMultiSelectValueSelectionHandler,
       valueSelectionPredicate:
           valueSelectionPredicate ?? _defaultMultiSelectValueSelectionPredicate,
+      adaptiveOverlay: adaptiveOverlay,
     );
   }
 }
@@ -632,36 +669,36 @@ class SelectItemButton<T> extends StatelessWidget {
           },
         ),
       },
-      child: SubFocus(builder: (context, subFocusState) {
-        return WidgetStatesProvider(
-          states: {
-            if (subFocusState.isFocused) WidgetState.hovered,
-          },
-          child: Button(
-            enabled: enabled,
-            disableTransition: true,
-            alignment: AlignmentDirectional.centerStart,
-            onPressed: () {
-              data?.selectItem(value, !isSelected);
-            },
-            style: style.copyWith(
-              padding: (context, states, value) => EdgeInsets.symmetric(
-                vertical: 8 * scaling,
-                horizontal: 8 * scaling,
-              ),
-              mouseCursor: (context, states, value) {
-                return SystemMouseCursors.basic;
+      child: SubFocus(
+        builder: (context, subFocusState) {
+          return WidgetStatesProvider(
+            states: {if (subFocusState.isFocused) WidgetState.hovered},
+            child: Button(
+              enabled: enabled,
+              disableTransition: true,
+              alignment: AlignmentDirectional.centerStart,
+              onPressed: () {
+                data?.selectItem(value, !isSelected);
               },
+              style: style.copyWith(
+                padding: (context, states, value) => EdgeInsets.symmetric(
+                  vertical: 8 * scaling,
+                  horizontal: 8 * scaling,
+                ),
+                mouseCursor: (context, states, value) {
+                  return SystemMouseCursors.basic;
+                },
+              ),
+              trailing: isSelected
+                  ? const Icon(LucideIcons.check).iconSmall()
+                  : hasSelection
+                  ? SizedBox(width: 16 * scaling)
+                  : null,
+              child: child.normal(),
             ),
-            trailing: isSelected
-                ? const Icon(LucideIcons.check).iconSmall()
-                : hasSelection
-                    ? SizedBox(width: 16 * scaling)
-                    : null,
-            child: child.normal(),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }
@@ -692,11 +729,7 @@ class SelectGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (headers != null) ...headers!,
-        ...children,
-        if (footers != null) ...footers!,
-      ],
+      children: [...?headers, ...children, ...?footers],
     );
   }
 }
@@ -794,7 +827,10 @@ typedef SelectValueBuilder<T> = Widget Function(BuildContext context, T value);
 ///
 /// Returns: `T?` — the new selection state.
 typedef SelectValueSelectionHandler<T> = T? Function(
-    T? oldValue, Object? value, bool selected);
+  T? oldValue,
+  Object? value,
+  bool selected,
+);
 
 /// Predicate for testing value selection state.
 ///
@@ -804,7 +840,9 @@ typedef SelectValueSelectionHandler<T> = T? Function(
 ///
 /// Returns: `bool` — true if test matches selection.
 typedef SelectValueSelectionPredicate<T> = bool Function(
-    T? value, Object? test);
+  T? value,
+  Object? test,
+);
 
 T? _defaultSingleSelectValueSelectionHandler<T>(
   T? oldValue,
@@ -886,8 +924,14 @@ mixin SelectBase<T> {
   /// Size constraints for the popup menu.
   BoxConstraints? get popupConstraints;
 
-  /// How popup width should relate to trigger width.
-  PopoverConstraint get popupWidthConstraint;
+  /// Overrides the [OverlayConfiguration] used to present the popup. When
+  /// null, a default [PopoverConfiguration] is used
+  /// (`PopoverConstraint.anchorFixedSize`, `Alignment.topCenter`).
+  OverlayConfiguration? get overlayConfiguration;
+
+  /// Whether the popup may adapt to a different presentation on mobile
+  /// platforms (see [showOverlay]'s `adaptive` parameter).
+  bool? get adaptiveOverlay;
 
   /// Border radius of the select trigger.
   BorderRadiusGeometry? get borderRadius;
@@ -895,11 +939,9 @@ mixin SelectBase<T> {
   /// Internal padding of the select trigger.
   EdgeInsetsGeometry? get padding;
 
-  /// Alignment of popup relative to trigger.
-  AlignmentGeometry get popoverAlignment;
-
-  /// Alignment of anchor point for popup positioning.
-  AlignmentGeometry? get popoverAnchorAlignment;
+  /// Overrides the decoration of the select trigger, resolved per
+  /// [WidgetState]. See [SelectTheme.decoration].
+  WidgetStatePropertyDelegate<Decoration>? get decoration;
 
   /// Whether to disable hover effects.
   bool get disableHoverEffect;
@@ -985,7 +1027,9 @@ class SelectExpandIcon extends StatelessWidget {
 ///   ),
 /// );
 /// ```
-class Select<T> extends StatefulWidget with SelectBase<T> {
+class Select<T> extends StatefulWidget
+    with SelectBase<T>
+    implements Styleable<SelectTheme> {
   /// Default maximum height for select popups in logical pixels.
   static const kDefaultSelectMaxHeight = 240.0;
   @override
@@ -1005,26 +1049,34 @@ class Select<T> extends StatefulWidget with SelectBase<T> {
   @override
   final BoxConstraints? constraints;
   @override
+  @Deprecated('Use theme: SelectTheme(popupConstraints: ...) instead.')
   final BoxConstraints? popupConstraints;
   @override
-  final PopoverConstraint popupWidthConstraint;
+  final OverlayConfiguration? overlayConfiguration;
+  @override
+  @Deprecated('Use theme: SelectTheme(adaptiveOverlay: ...) instead.')
+  final bool? adaptiveOverlay;
 
   /// The currently selected value.
   final T? value;
 
   @override
+  @Deprecated('Use theme: SelectTheme(borderRadius: ...) instead.')
   final BorderRadiusGeometry? borderRadius;
   @override
+  @Deprecated('Use theme: SelectTheme(padding: ...) instead.')
   final EdgeInsetsGeometry? padding;
   @override
-  final AlignmentGeometry popoverAlignment;
+  @Deprecated('Use theme: SelectTheme(decoration: ...) instead.')
+  final WidgetStatePropertyDelegate<Decoration>? decoration;
   @override
-  final AlignmentGeometry? popoverAnchorAlignment;
-  @override
+  @Deprecated('Use theme: SelectTheme(disableHoverEffect: ...) instead.')
   final bool disableHoverEffect;
   @override
+  @Deprecated('Use theme: SelectTheme(canUnselect: ...) instead.')
   final bool canUnselect;
   @override
+  @Deprecated('Use theme: SelectTheme(autoClosePopover: ...) instead.')
   final bool? autoClosePopover;
 
   /// Whether the select is enabled for user interaction.
@@ -1042,6 +1094,10 @@ class Select<T> extends StatefulWidget with SelectBase<T> {
   @override
   final Widget? expandIcon;
 
+  /// {@macro shadcn_flutter.Styleable.theme}
+  @override
+  final SelectTheme? theme;
+
   /// Creates a single-selection dropdown widget.
   ///
   /// The [popup] and [itemBuilder] parameters are required to define the
@@ -1058,13 +1114,12 @@ class Select<T> extends StatefulWidget with SelectBase<T> {
   /// - [focusNode] (FocusNode?): Focus node for keyboard interaction
   /// - [constraints] (BoxConstraints?): Size constraints for the select button
   /// - [popupConstraints] (BoxConstraints?): Size constraints for the popup menu
-  /// - [popupWidthConstraint] (PopoverConstraint): Width constraint mode for popup, defaults to `PopoverConstraint.anchorFixedSize`
+  /// - [overlayConfiguration] (OverlayConfiguration?): overrides the popup presentation
   /// - [value] (T?): Currently selected value
   /// - [disableHoverEffect] (bool): Whether to disable hover visual feedback, defaults to false
   /// - [borderRadius] (BorderRadiusGeometry?): Custom border radius
   /// - [padding] (EdgeInsetsGeometry?): Custom padding
-  /// - [popoverAlignment] (AlignmentGeometry): Popup alignment, defaults to `Alignment.topCenter`
-  /// - [popoverAnchorAlignment] (AlignmentGeometry?): Anchor alignment for popup positioning
+  /// - [decoration] (`WidgetStatePropertyDelegate<Decoration>?`): Per-state override of the trigger decoration
   /// - [canUnselect] (bool): Whether user can deselect current value, defaults to false
   /// - [autoClosePopover] (bool?): Whether popup closes after selection, defaults to true
   /// - [enabled] (bool?): Whether select is enabled for interaction
@@ -1074,6 +1129,7 @@ class Select<T> extends StatefulWidget with SelectBase<T> {
   /// - [popup] (SelectPopupBuilder): Required builder for popup content
   /// - [itemBuilder] (`SelectValueBuilder<T>`): Required builder for selected value display
   /// - [expandIcon] (Widget): The expand icon for the select, defaults to SelectExpandIcon widget
+  /// - [adaptiveOverlay] (bool?): whether `adaptiveConversion` runs for this overlay
   const Select({
     super.key,
     this.onChanged,
@@ -1085,13 +1141,12 @@ class Select<T> extends StatefulWidget with SelectBase<T> {
     this.focusNode,
     this.constraints,
     this.popupConstraints,
-    this.popupWidthConstraint = PopoverConstraint.anchorFixedSize,
+    this.overlayConfiguration,
     this.value,
     this.disableHoverEffect = false,
     this.borderRadius,
     this.padding,
-    this.popoverAlignment = Alignment.topCenter,
-    this.popoverAnchorAlignment,
+    this.decoration,
     this.canUnselect = false,
     this.autoClosePopover = true,
     this.enabled,
@@ -1101,6 +1156,8 @@ class Select<T> extends StatefulWidget with SelectBase<T> {
     this.expandIcon = const SelectExpandIcon(),
     required this.popup,
     required this.itemBuilder,
+    this.adaptiveOverlay,
+    this.theme,
   });
 
   @override
@@ -1133,56 +1190,59 @@ class SelectState<T> extends State<Select<T>>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _theme = ComponentTheme.maybeOf<SelectTheme>(context);
+    _theme = widget.theme ?? ComponentTheme.maybeOf<SelectTheme>(context);
   }
 
   BoxConstraints? get _popupConstraints => styleValue(
-        widgetValue: widget.popupConstraints,
-        themeValue: _theme?.popupConstraints,
-        defaultValue: null,
-      );
+    widgetValue: widget.popupConstraints,
+    themeValue: _theme?.popupConstraints,
+    defaultValue: null,
+  );
 
-  AlignmentGeometry get _popoverAlignment => styleValue(
-        widgetValue: widget.popoverAlignment,
-        themeValue: _theme?.popoverAlignment,
-        defaultValue: Alignment.topCenter,
-      );
+  OverlayConfiguration? get _overlayConfigurationOverride =>
+      widget.overlayConfiguration ?? _theme?.overlayConfiguration;
 
-  AlignmentGeometry? get _popoverAnchorAlignment => styleValue(
-        widgetValue: widget.popoverAnchorAlignment,
-        themeValue: _theme?.popoverAnchorAlignment,
-        defaultValue: null,
-      );
+  bool get _adaptiveOverlay => styleValue(
+    widgetValue: widget.adaptiveOverlay,
+    themeValue: _theme?.adaptiveOverlay,
+    defaultValue: true,
+  );
 
   BorderRadiusGeometry? get _borderRadius => styleValue(
-        widgetValue: widget.borderRadius,
-        themeValue: _theme?.borderRadius,
-        defaultValue: null,
-      );
+    widgetValue: widget.borderRadius,
+    themeValue: _theme?.borderRadius,
+    defaultValue: null,
+  );
 
   EdgeInsetsGeometry? get _padding => styleValue(
-        widgetValue: widget.padding,
-        themeValue: _theme?.padding,
-        defaultValue: null,
-      );
+    widgetValue: widget.padding,
+    themeValue: _theme?.padding,
+    defaultValue: null,
+  );
+
+  WidgetStatePropertyDelegate<Decoration>? get _decoration => styleValue(
+    widgetValue: widget.decoration,
+    themeValue: _theme?.decoration,
+    defaultValue: null,
+  );
 
   bool get _disableHoverEffect => styleValue(
-        widgetValue: widget.disableHoverEffect,
-        themeValue: _theme?.disableHoverEffect,
-        defaultValue: false,
-      );
+    widgetValue: widget.disableHoverEffect,
+    themeValue: _theme?.disableHoverEffect,
+    defaultValue: false,
+  );
 
   bool get _canUnselect => styleValue(
-        widgetValue: widget.canUnselect,
-        themeValue: _theme?.canUnselect,
-        defaultValue: false,
-      );
+    widgetValue: widget.canUnselect,
+    themeValue: _theme?.canUnselect,
+    defaultValue: false,
+  );
 
   bool get _autoClosePopover => styleValue(
-        widgetValue: widget.autoClosePopover,
-        themeValue: _theme?.autoClosePopover,
-        defaultValue: true,
-      );
+    widgetValue: widget.autoClosePopover,
+    themeValue: _theme?.autoClosePopover,
+    defaultValue: true,
+  );
 
   @override
   void initState() {
@@ -1237,12 +1297,18 @@ class SelectState<T> extends State<Select<T>>
     super.dispose();
   }
 
-  BoxDecoration _overrideBorderRadius(
+  /// Applies [Select.borderRadius] and then [Select.decoration], so a decoration
+  /// delegate sees — and can override — the border radius the select resolved.
+  Decoration _overrideDecoration(
     BuildContext context,
     Set<WidgetState> states,
     Decoration value,
   ) {
-    return (value as BoxDecoration).copyWith(borderRadius: _borderRadius);
+    var result = value;
+    if (_borderRadius != null) {
+      result = (result as BoxDecoration).copyWith(borderRadius: _borderRadius);
+    }
+    return _decoration?.call(context, states, result) ?? result;
   }
 
   EdgeInsetsGeometry _overridePadding(
@@ -1257,7 +1323,8 @@ class SelectState<T> extends State<Select<T>>
     if (!selected && !_canUnselect) {
       return false;
     }
-    var selectionHandler = widget.valueSelectionHandler ??
+    var selectionHandler =
+        widget.valueSelectionHandler ??
         _defaultSingleSelectValueSelectionHandler;
     var newValue = selectionHandler(widget.value, value, selected);
     widget.onChanged?.call(newValue);
@@ -1265,7 +1332,8 @@ class SelectState<T> extends State<Select<T>>
   }
 
   bool _isSelected(Object? value) {
-    final selectionPredicate = widget.valueSelectionPredicate ??
+    final selectionPredicate =
+        widget.valueSelectionPredicate ??
         _defaultSingleSelectValueSelectionPredicate;
     return selectionPredicate(widget.value, value);
   }
@@ -1287,13 +1355,16 @@ class SelectState<T> extends State<Select<T>>
             enabled: enabled,
             disableHoverEffect: _disableHoverEffect,
             focusNode: _focusNode,
-            style: (widget.filled
-                    ? ButtonVariance.secondary
-                    : ButtonVariance.outline)
-                .copyWith(
-              decoration: _borderRadius != null ? _overrideBorderRadius : null,
-              padding: _padding != null ? _overridePadding : null,
-            ),
+            style:
+                (widget.filled
+                        ? ButtonVariance.secondary
+                        : ButtonVariance.outline)
+                    .copyWith(
+                      decoration: _borderRadius != null || _decoration != null
+                          ? _overrideDecoration
+                          : null,
+                      padding: _padding != null ? _overridePadding : null,
+                    ),
             onPressed: widget.onChanged == null
                 ? null
                 : () {
@@ -1302,52 +1373,60 @@ class SelectState<T> extends State<Select<T>>
                     GlobalKey popupKey = GlobalKey();
                     _popoverController
                         .show(
-                      context,
-                      PopoverConfiguration(
-                        offset: Offset(0, densityGap),
-                        alignment: _popoverAlignment,
-                        anchorAlignment: _popoverAnchorAlignment,
-                        widthConstraint: widget.popupWidthConstraint,
-                        overlayBarrier: OverlayBarrier(
-                          padding: EdgeInsets.symmetric(vertical: densityGap),
-                          borderRadius: BorderRadius.circular(theme.radiusLg),
-                        ),
-                        builder: (context) {
-                          return ConstrainedBox(
-                            constraints: _popupConstraints ??
-                                BoxConstraints(
-                                  maxHeight:
-                                      Select.kDefaultSelectMaxHeight * scaling,
+                          context,
+                          _overlayConfigurationOverride ??
+                              PopoverConfiguration(
+                                offset: Offset(0, densityGap),
+                                alignment: Alignment.topCenter,
+                                widthConstraint:
+                                    PopoverConstraint.anchorFixedSize,
+                                overlayBarrier: OverlayBarrier(
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: densityGap,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    theme.radiusLg,
+                                  ),
                                 ),
-                            child: ListenableBuilder(
-                              listenable: _valueNotifier,
-                              builder: (context, _) {
-                                return Data.inherit(
-                                  key: ValueKey(widget.value),
-                                  data: SelectData(
-                                    enabled: enabled,
-                                    autoClose: _autoClosePopover,
-                                    isSelected: _isSelected,
-                                    onChanged: _onChanged,
-                                    hasSelection: widget.value != null,
-                                    expandIcon: widget.expandIcon,
+                              ),
+                          builder: (context) {
+                            return ConstrainedBox(
+                              constraints:
+                                  _popupConstraints ??
+                                  BoxConstraints(
+                                    maxHeight:
+                                        Select.kDefaultSelectMaxHeight *
+                                        scaling,
                                   ),
-                                  child: Builder(
-                                    key: popupKey,
-                                    builder: (context) {
-                                      return widget.popup(context);
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
-                          );
-                        },
-                      ),
-                    )
+                              child: ListenableBuilder(
+                                listenable: _valueNotifier,
+                                builder: (context, _) {
+                                  return Data.inherit(
+                                    key: ValueKey(widget.value),
+                                    data: SelectData(
+                                      enabled: enabled,
+                                      autoClose: _autoClosePopover,
+                                      isSelected: _isSelected,
+                                      onChanged: _onChanged,
+                                      hasSelection: widget.value != null,
+                                      expandIcon: widget.expandIcon,
+                                    ),
+                                    child: Builder(
+                                      key: popupKey,
+                                      builder: (context) {
+                                        return widget.popup(context);
+                                      },
+                                    ),
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                          adaptive: _adaptiveOverlay,
+                        )
                         .then((value) {
-                      _focusNode.requestFocus();
-                    });
+                          _focusNode.requestFocus();
+                        });
                   },
             child: WidgetStatesProvider.boundary(
               child: Row(
@@ -1509,8 +1588,7 @@ class MultiSelectChip extends StatelessWidget {
 /// ```
 class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
   @override
-  final ValueChanged<Iterable<T>?>?
-      onChanged; // if null, then it's a disabled combobox
+  final ValueChanged<Iterable<T>?>? onChanged; // if null, then it's a disabled combobox
   @override
   final Widget? placeholder; // placeholder when value is null
   @override
@@ -1528,7 +1606,9 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
   @override
   final BoxConstraints? popupConstraints;
   @override
-  final PopoverConstraint popupWidthConstraint;
+  final OverlayConfiguration? overlayConfiguration;
+  @override
+  final bool? adaptiveOverlay;
 
   /// The currently selected values.
   final Iterable<T>? value;
@@ -1538,9 +1618,7 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
   @override
   final EdgeInsetsGeometry? padding;
   @override
-  final AlignmentGeometry popoverAlignment;
-  @override
-  final AlignmentGeometry? popoverAnchorAlignment;
+  final WidgetStatePropertyDelegate<Decoration>? decoration;
   @override
   final bool disableHoverEffect;
   @override
@@ -1558,8 +1636,8 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
   final SelectPopupBuilder popup;
   @override
   SelectValueBuilder<Iterable<T>> get itemBuilder => (context, value) {
-        return _buildItem(multiItemBuilder, context, value);
-      };
+    return _buildItem(multiItemBuilder, context, value);
+  };
   @override
   final SelectValueSelectionHandler<Iterable<T>>? valueSelectionHandler;
   @override
@@ -1587,13 +1665,12 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
   /// - [focusNode] (FocusNode?): Focus node for keyboard interaction
   /// - [constraints] (BoxConstraints?): Size constraints for the select button
   /// - [popupConstraints] (BoxConstraints?): Size constraints for the popup menu
-  /// - [popupWidthConstraint] (PopoverConstraint): Width constraint mode for popup, defaults to `PopoverConstraint.anchorFixedSize`
+  /// - [overlayConfiguration] (OverlayConfiguration?): overrides the popup presentation
   /// - [value] (`Iterable<T>`): Required currently selected values
   /// - [disableHoverEffect] (bool): Whether to disable hover visual feedback, defaults to false
   /// - [borderRadius] (BorderRadiusGeometry?): Custom border radius
   /// - [padding] (EdgeInsetsGeometry?): Custom padding
-  /// - [popoverAlignment] (AlignmentGeometry): Popup alignment, defaults to `Alignment.topCenter`
-  /// - [popoverAnchorAlignment] (AlignmentGeometry?): Anchor alignment for popup positioning
+  /// - [decoration] (`WidgetStatePropertyDelegate<Decoration>?`): Per-state override of the trigger decoration
   /// - [canUnselect] (bool): Whether user can deselect items, defaults to true
   /// - [autoClosePopover] (bool?): Whether popup closes after selection, defaults to false
   /// - [enabled] (bool?): Whether multi-select is enabled for interaction
@@ -1603,6 +1680,7 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
   /// - [popup] (SelectPopupBuilder): Required builder for popup content
   /// - [itemBuilder] (`SelectValueBuilder<T>`): Required builder for individual chip items
   /// - [expandIcon] (Widget): The expand icon for the select, defaults to SelectExpandIcon widget
+  /// - [adaptiveOverlay] (bool?): whether `adaptiveConversion` runs for this overlay
   const MultiSelect({
     super.key,
     this.onChanged,
@@ -1614,13 +1692,12 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
     this.focusNode,
     this.constraints,
     this.popupConstraints,
-    this.popupWidthConstraint = PopoverConstraint.anchorFixedSize,
+    this.overlayConfiguration,
     required this.value,
     this.disableHoverEffect = false,
     this.borderRadius,
     this.padding,
-    this.popoverAlignment = Alignment.topCenter,
-    this.popoverAnchorAlignment,
+    this.decoration,
     this.canUnselect = true,
     this.autoClosePopover = false,
     this.enabled,
@@ -1630,6 +1707,7 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
     this.expandIcon = const SelectExpandIcon(),
     required this.popup,
     required SelectValueBuilder<T> itemBuilder,
+    this.adaptiveOverlay,
   }) : multiItemBuilder = itemBuilder;
 
   static Widget _buildItem<T>(
@@ -1662,12 +1740,11 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
       focusNode: focusNode,
       constraints: constraints,
       popupConstraints: popupConstraints,
-      popupWidthConstraint: popupWidthConstraint,
+      overlayConfiguration: overlayConfiguration,
       value: value,
       borderRadius: borderRadius,
       padding: padding,
-      popoverAlignment: popoverAlignment,
-      popoverAnchorAlignment: popoverAnchorAlignment,
+      decoration: decoration,
       disableHoverEffect: disableHoverEffect,
       canUnselect: canUnselect,
       autoClosePopover: autoClosePopover ?? true,
@@ -1679,6 +1756,7 @@ class MultiSelect<T> extends StatelessWidget with SelectBase<Iterable<T>> {
           valueSelectionHandler ?? _defaultMultiSelectValueSelectionHandler,
       valueSelectionPredicate:
           valueSelectionPredicate ?? _defaultMultiSelectValueSelectionPredicate,
+      adaptiveOverlay: adaptiveOverlay,
     );
   }
 }
@@ -1717,7 +1795,7 @@ class SelectData {
     required this.onChanged,
     required this.hasSelection,
     required this.enabled,
-    required this.expandIcon,
+    this.expandIcon,
   });
 
   @override
@@ -1734,7 +1812,13 @@ class SelectData {
 
   @override
   int get hashCode => Object.hash(
-      isSelected, onChanged, autoClose, hasSelection, enabled, expandIcon);
+    isSelected,
+    onChanged,
+    autoClose,
+    hasSelection,
+    enabled,
+    expandIcon,
+  );
 }
 
 /// Builder function type for creating select item delegates.
@@ -1796,6 +1880,11 @@ class SelectPopup<T> extends StatefulWidget {
   final bool disableVirtualization;
 
   /// Creates a select popup with a dynamic builder.
+  ///
+  /// Set [shrinkWrap] when the popup should size itself to its items — for
+  /// instance when the delegate mixes selectable items with a trailing action
+  /// such as a "create new item" button, where a fixed-height list would leave
+  /// the action floating in empty space.
   const SelectPopup.builder({
     super.key,
     required this.builder,
@@ -1810,9 +1899,9 @@ class SelectPopup<T> extends StatefulWidget {
     this.enableSearch = true,
     this.errorBuilder,
     this.scrollController,
-  })  : items = null,
-        shrinkWrap = false,
-        disableVirtualization = false;
+    this.shrinkWrap = false,
+  }) : items = null,
+       disableVirtualization = false;
 
   /// Creates a select popup with static items.
   const SelectPopup({
@@ -1829,9 +1918,9 @@ class SelectPopup<T> extends StatefulWidget {
     this.canUnselect,
     this.scrollController,
     this.shrinkWrap = true,
-  })  : builder = null,
-        enableSearch = false,
-        disableVirtualization = false;
+  }) : builder = null,
+       enableSearch = false,
+       disableVirtualization = false;
 
   /// Creates a select popup without virtualization optimization.
   const SelectPopup.noVirtualization({
@@ -1847,10 +1936,10 @@ class SelectPopup<T> extends StatefulWidget {
     this.autoClose,
     this.canUnselect,
     this.scrollController,
-  })  : builder = null,
-        enableSearch = false,
-        disableVirtualization = true,
-        shrinkWrap = false;
+  }) : builder = null,
+       enableSearch = false,
+       disableVirtualization = true,
+       shrinkWrap = false;
 
   /// A method used to implement SelectPopupBuilder
   SelectPopup<T> call(BuildContext context) {
@@ -1873,6 +1962,25 @@ mixin SelectPopupHandle {
 
   /// Whether any items are currently selected.
   bool get hasSelection;
+
+  /// Closes the popup, completing it with [value].
+  ///
+  /// Unlike [selectItem] this does not change the selection, so a widget
+  /// inside the popup that is not an item — a "create new item" action, say —
+  /// can run its own work and dismiss the popup on its own terms rather than
+  /// waiting for `autoClose` to fire as a side effect of a selection:
+  ///
+  /// ```dart
+  /// Button.ghost(
+  ///   onPressed: () async {
+  ///     final handle = SelectPopupHandle.of(context);
+  ///     handle.close();
+  ///     await createNewItem(context);
+  ///   },
+  ///   child: const Text('Create new'),
+  /// )
+  /// ```
+  void close([Object? value]);
 
   /// Retrieves the nearest SelectPopupHandle from the widget tree.
   static SelectPopupHandle of(BuildContext context) {
@@ -1932,148 +2040,125 @@ class _SelectPopupState<T> extends State<SelectPopup<T>>
   }
 
   @override
+  void close([Object? value]) {
+    closeOverlay(context, value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scaling = theme.scaling;
-    return SubFocusScope(builder: (context, subFocusScope) {
-      return Actions(
-        actions: {
-          NextItemIntent: CallbackAction<NextItemIntent>(
-            onInvoke: (intent) {
-              subFocusScope.nextFocus();
-              return null;
-            },
-          ),
-          PreviousItemIntent: CallbackAction<PreviousItemIntent>(
-            onInvoke: (intent) {
-              subFocusScope.nextFocus(TraversalDirection.up);
-              return null;
-            },
-          ),
-          CloseMenuIntent: CallbackAction<CloseMenuIntent>(
-            onInvoke: (intent) {
-              closeOverlay(context);
-              return null;
-            },
-          ),
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (intent) {
-              subFocusScope.invokeActionOnFocused(intent);
-              return null;
-            },
-          ),
-        },
-        child: Shortcuts(
-          shortcuts: {
-            LogicalKeySet(LogicalKeyboardKey.tab): const NextItemIntent(),
-            LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.tab):
-                const PreviousItemIntent(),
-            LogicalKeySet(LogicalKeyboardKey.escape): const CloseMenuIntent(),
-            LogicalKeySet(LogicalKeyboardKey.enter): const ActivateIntent(),
-            LogicalKeySet(LogicalKeyboardKey.numpadEnter):
-                const ActivateIntent(),
-            LogicalKeySet(LogicalKeyboardKey.arrowDown): const NextItemIntent(),
-            LogicalKeySet(LogicalKeyboardKey.arrowUp):
-                const PreviousItemIntent(),
+    return SubFocusScope(
+      builder: (context, subFocusScope) {
+        return Actions(
+          actions: {
+            NextItemIntent: CallbackAction<NextItemIntent>(
+              onInvoke: (intent) {
+                subFocusScope.nextFocus();
+                return null;
+              },
+            ),
+            PreviousItemIntent: CallbackAction<PreviousItemIntent>(
+              onInvoke: (intent) {
+                subFocusScope.nextFocus(TraversalDirection.up);
+                return null;
+              },
+            ),
+            CloseMenuIntent: CallbackAction<CloseMenuIntent>(
+              onInvoke: (intent) {
+                closeOverlay(context);
+                return null;
+              },
+            ),
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (intent) {
+                subFocusScope.invokeActionOnFocused(intent);
+                return null;
+              },
+            ),
           },
-          child: Focus(
-            autofocus: !widget
-                .enableSearch, // autofocus on TextField when search enabled instead
-            child: Data<SelectPopupHandle>.inherit(
-              data: this,
-              child: ModalContainer(
-                clipBehavior: Clip.hardEdge,
-                surfaceBlur: widget.surfaceBlur,
-                surfaceOpacity: widget.surfaceOpacity,
-                padding: EdgeInsets.zero,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.enableSearch)
-                      ComponentTheme(
-                        data: const FocusOutlineTheme(
-                          border: Border.fromBorderSide(BorderSide.none),
+          child: Shortcuts(
+            shortcuts: {
+              LogicalKeySet(LogicalKeyboardKey.tab): const NextItemIntent(),
+              LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.tab):
+                  const PreviousItemIntent(),
+              LogicalKeySet(LogicalKeyboardKey.escape): const CloseMenuIntent(),
+              LogicalKeySet(LogicalKeyboardKey.enter): const ActivateIntent(),
+              LogicalKeySet(LogicalKeyboardKey.numpadEnter):
+                  const ActivateIntent(),
+              LogicalKeySet(LogicalKeyboardKey.arrowDown):
+                  const NextItemIntent(),
+              LogicalKeySet(LogicalKeyboardKey.arrowUp):
+                  const PreviousItemIntent(),
+            },
+            child: Focus(
+              autofocus: !widget.enableSearch, // autofocus on TextField when search enabled instead
+              child: Data<SelectPopupHandle>.inherit(
+                data: this,
+                child: ModalContainer(
+                  clipBehavior: Clip.hardEdge,
+                  surfaceBlur: widget.surfaceBlur,
+                  surfaceOpacity: widget.surfaceOpacity,
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.enableSearch)
+                        ComponentTheme(
+                          data: const FocusOutlineTheme(
+                            border: Border.fromBorderSide(BorderSide.none),
+                          ),
+                          child: TextField(
+                            controller: _searchController,
+                            borderRadius: BorderRadius.zero,
+                            features: [
+                              InputFeature.leading(
+                                const Icon(LucideIcons.search)
+                                    .iconSmall()
+                                    .iconMutedForeground(),
+                              ),
+                            ],
+                            autofocus: true,
+                            placeholder: widget.searchPlaceholder,
+                            padding:
+                                const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                  horizontal: 12,
+                                ) *
+                                scaling,
+                            theme: TextFieldTheme(
+                              border: const Border.fromBorderSide(
+                                BorderSide.none,
+                              ),
+                            ),
+                          ),
                         ),
-                        child: TextField(
-                          controller: _searchController,
-                          border: const Border.fromBorderSide(BorderSide.none),
-                          borderRadius: BorderRadius.zero,
-                          features: [
-                            InputFeature.leading(
-                              const Icon(
-                                LucideIcons.search,
-                              ).iconSmall().iconMutedForeground(),
-                            )
-                          ],
-                          autofocus: true,
-                          placeholder: widget.searchPlaceholder,
-                          padding: const EdgeInsets.symmetric(
-                                  vertical: 12, horizontal: 12) *
-                              scaling,
-                        ),
-                      ),
-                    Flexible(
-                      child: ListenableBuilder(
-                        listenable: _searchController,
-                        builder: (context, _) {
-                          return CachedValueWidget(
-                            value: _searchController.text.isEmpty
-                                ? null
-                                : _searchController.text,
-                            builder: (context, searchQuery) {
-                              return FutureOrBuilder<SelectItemDelegate?>(
-                                future: widget.builder != null
-                                    ? widget.builder!.call(context, searchQuery)
-                                    : widget.items != null
-                                        ? widget.items!
-                                        : SelectItemDelegate.empty,
-                                builder: (context, snapshot) {
-                                  if (snapshot.connectionState ==
-                                      ConnectionState.waiting) {
-                                    Widget? loadingBuilder =
-                                        widget.loadingBuilder?.call(context);
-                                    if (loadingBuilder != null) {
-                                      return Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          if (widget.enableSearch)
-                                            const Divider(),
-                                          Flexible(child: loadingBuilder),
-                                        ],
-                                      );
-                                    }
-                                    return const SizedBox();
-                                  }
-                                  if (snapshot.hasError) {
-                                    Widget? errorBuilder =
-                                        widget.errorBuilder?.call(
-                                      context,
-                                      snapshot.error!,
-                                      snapshot.stackTrace,
-                                    );
-                                    if (errorBuilder != null) {
-                                      return Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          if (widget.enableSearch)
-                                            const Divider(),
-                                          Flexible(child: errorBuilder),
-                                        ],
-                                      );
-                                    }
-                                    return const SizedBox();
-                                  }
-                                  if (snapshot.hasData &&
-                                      snapshot.data?.estimatedChildCount != 0) {
-                                    var data = snapshot.data!;
-                                    return CachedValueWidget(
-                                      value: data,
-                                      builder: (context, data) {
+                      Flexible(
+                        child: ListenableBuilder(
+                          listenable: _searchController,
+                          builder: (context, _) {
+                            return CachedValueWidget(
+                              value: _searchController.text.isEmpty
+                                  ? null
+                                  : _searchController.text,
+                              builder: (context, searchQuery) {
+                                return FutureOrBuilder<SelectItemDelegate?>(
+                                  future: widget.builder != null
+                                      ? widget.builder!.call(
+                                          context,
+                                          searchQuery,
+                                        )
+                                      : widget.items != null
+                                      ? widget.items!
+                                      : SelectItemDelegate.empty,
+                                  builder: (context, snapshot) {
+                                    if (snapshot.connectionState ==
+                                        ConnectionState.waiting) {
+                                      Widget? loadingBuilder = widget
+                                          .loadingBuilder
+                                          ?.call(context);
+                                      if (loadingBuilder != null) {
                                         return Column(
                                           mainAxisSize: MainAxisSize.min,
                                           crossAxisAlignment:
@@ -2081,211 +2166,260 @@ class _SelectPopupState<T> extends State<SelectPopup<T>>
                                           children: [
                                             if (widget.enableSearch)
                                               const Divider(),
-                                            Flexible(
-                                              child: Stack(
-                                                fit: StackFit.passthrough,
-                                                children: [
-                                                  if (widget
-                                                      .disableVirtualization)
-                                                    SingleChildScrollView(
-                                                      controller:
-                                                          _scrollController,
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                                  4) *
-                                                              scaling,
-                                                      child: Column(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        crossAxisAlignment:
-                                                            CrossAxisAlignment
-                                                                .stretch,
-                                                        children: [
-                                                          for (var i = 0;
+                                            Flexible(child: loadingBuilder),
+                                          ],
+                                        );
+                                      }
+                                      return const SizedBox();
+                                    }
+                                    if (snapshot.hasError) {
+                                      Widget? errorBuilder = widget.errorBuilder
+                                          ?.call(
+                                            context,
+                                            snapshot.error!,
+                                            snapshot.stackTrace,
+                                          );
+                                      if (errorBuilder != null) {
+                                        return Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            if (widget.enableSearch)
+                                              const Divider(),
+                                            Flexible(child: errorBuilder),
+                                          ],
+                                        );
+                                      }
+                                      return const SizedBox();
+                                    }
+                                    if (snapshot.hasData &&
+                                        snapshot.data?.estimatedChildCount !=
+                                            0) {
+                                      var data = snapshot.data!;
+                                      return CachedValueWidget(
+                                        value: data,
+                                        builder: (context, data) {
+                                          return Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              if (widget.enableSearch)
+                                                const Divider(),
+                                              Flexible(
+                                                child: Stack(
+                                                  fit: StackFit.passthrough,
+                                                  children: [
+                                                    if (widget
+                                                        .disableVirtualization)
+                                                      SingleChildScrollView(
+                                                        controller:
+                                                            _scrollController,
+                                                        padding:
+                                                            const EdgeInsets.all(
+                                                              4,
+                                                            ) *
+                                                            scaling,
+                                                        child: Column(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .stretch,
+                                                          children: [
+                                                            for (
+                                                              var i = 0;
                                                               i <
                                                                   (data as SelectItemList)
                                                                       .children
                                                                       .length;
-                                                              i++)
-                                                            data.build(
-                                                                context, i),
-                                                        ],
+                                                              i++
+                                                            )
+                                                              data.build(
+                                                                context,
+                                                                i,
+                                                              ),
+                                                          ],
+                                                        ),
+                                                      )
+                                                    else
+                                                      ListView.builder(
+                                                        controller:
+                                                            _scrollController,
+                                                        padding:
+                                                            const EdgeInsets.all(
+                                                              4,
+                                                            ) *
+                                                            scaling,
+                                                        itemBuilder: data.build,
+                                                        shrinkWrap:
+                                                            widget.shrinkWrap,
+                                                        itemCount: data
+                                                            .estimatedChildCount,
                                                       ),
-                                                    )
-                                                  else
-                                                    ListView.builder(
-                                                      controller:
+                                                    ListenableBuilder(
+                                                      listenable:
                                                           _scrollController,
-                                                      padding:
-                                                          const EdgeInsets.all(
-                                                                  4) *
-                                                              scaling,
-                                                      itemBuilder: data.build,
-                                                      shrinkWrap:
-                                                          widget.shrinkWrap,
-                                                      itemCount: data
-                                                          .estimatedChildCount,
+                                                      builder: (context, child) {
+                                                        return Visibility(
+                                                          visible:
+                                                              _scrollController
+                                                                  .offset >
+                                                              0,
+                                                          child: Positioned(
+                                                            top: 0,
+                                                            left: 0,
+                                                            right: 0,
+                                                            child: HoverActivity(
+                                                              onHover: () {
+                                                                // decrease scroll offset
+                                                                var value =
+                                                                    _scrollController
+                                                                        .offset -
+                                                                    8;
+                                                                value = value.clamp(
+                                                                  0.0,
+                                                                  _scrollController
+                                                                      .position
+                                                                      .maxScrollExtent,
+                                                                );
+                                                                _scrollController
+                                                                    .jumpTo(
+                                                                      value,
+                                                                    );
+                                                              },
+                                                              theme: HoverTheme(
+                                                                hitTestBehavior:
+                                                                    HitTestBehavior
+                                                                        .translucent,
+                                                                debounceDuration:
+                                                                    const Duration(
+                                                                      milliseconds:
+                                                                          16,
+                                                                    ),
+                                                              ),
+                                                              child: Container(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      vertical:
+                                                                          4,
+                                                                    ) *
+                                                                    scaling,
+                                                                child: const Icon(
+                                                                  RadixIcons
+                                                                      .chevronUp,
+                                                                ).iconX3Small(),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        );
+                                                      },
                                                     ),
-                                                  ListenableBuilder(
-                                                    listenable:
-                                                        _scrollController,
-                                                    builder: (context, child) {
-                                                      return Visibility(
-                                                        visible:
-                                                            _scrollController
-                                                                    .offset >
-                                                                0,
-                                                        child: Positioned(
-                                                          top: 0,
-                                                          left: 0,
-                                                          right: 0,
-                                                          child: HoverActivity(
-                                                            hitTestBehavior:
-                                                                HitTestBehavior
-                                                                    .translucent,
-                                                            debounceDuration:
-                                                                const Duration(
-                                                              milliseconds: 16,
-                                                            ),
-                                                            onHover: () {
-                                                              // decrease scroll offset
-                                                              var value =
-                                                                  _scrollController
-                                                                          .offset -
-                                                                      8;
-                                                              value =
-                                                                  value.clamp(
-                                                                0.0,
-                                                                _scrollController
-                                                                    .position
-                                                                    .maxScrollExtent,
-                                                              );
+                                                    ListenableBuilder(
+                                                      listenable:
+                                                          _scrollController,
+                                                      builder: (context, child) {
+                                                        return Visibility(
+                                                          visible:
                                                               _scrollController
-                                                                  .jumpTo(
-                                                                value,
-                                                              );
-                                                            },
-                                                            child: Container(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                          .symmetric(
-                                                                        vertical:
-                                                                            4,
-                                                                      ) *
-                                                                      scaling,
-                                                              child: const Icon(
-                                                                RadixIcons
-                                                                    .chevronUp,
-                                                              ).iconX3Small(),
+                                                                  .hasClients &&
+                                                              _scrollController
+                                                                  .position
+                                                                  .hasContentDimensions &&
+                                                              _scrollController
+                                                                      .offset <
+                                                                  _scrollController
+                                                                      .position
+                                                                      .maxScrollExtent,
+                                                          child: Positioned(
+                                                            bottom: 0,
+                                                            left: 0,
+                                                            right: 0,
+                                                            child: HoverActivity(
+                                                              onHover: () {
+                                                                // increase scroll offset
+                                                                var value =
+                                                                    _scrollController
+                                                                        .offset +
+                                                                    8;
+                                                                value = value.clamp(
+                                                                  0.0,
+                                                                  _scrollController
+                                                                      .position
+                                                                      .maxScrollExtent,
+                                                                );
+                                                                _scrollController
+                                                                    .jumpTo(
+                                                                      value,
+                                                                    );
+                                                              },
+                                                              theme: HoverTheme(
+                                                                hitTestBehavior:
+                                                                    HitTestBehavior
+                                                                        .translucent,
+                                                                debounceDuration:
+                                                                    const Duration(
+                                                                      milliseconds:
+                                                                          16,
+                                                                    ),
+                                                              ),
+                                                              child: Container(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      vertical:
+                                                                          4,
+                                                                    ) *
+                                                                    scaling,
+                                                                child: const Icon(
+                                                                  RadixIcons
+                                                                      .chevronDown,
+                                                                ).iconX3Small(),
+                                                              ),
                                                             ),
                                                           ),
-                                                        ),
-                                                      );
-                                                    },
-                                                  ),
-                                                  ListenableBuilder(
-                                                    listenable:
-                                                        _scrollController,
-                                                    builder: (context, child) {
-                                                      return Visibility(
-                                                        visible: _scrollController
-                                                                .hasClients &&
-                                                            _scrollController
-                                                                .position
-                                                                .hasContentDimensions &&
-                                                            _scrollController
-                                                                    .offset <
-                                                                _scrollController
-                                                                    .position
-                                                                    .maxScrollExtent,
-                                                        child: Positioned(
-                                                          bottom: 0,
-                                                          left: 0,
-                                                          right: 0,
-                                                          child: HoverActivity(
-                                                            hitTestBehavior:
-                                                                HitTestBehavior
-                                                                    .translucent,
-                                                            debounceDuration:
-                                                                const Duration(
-                                                              milliseconds: 16,
-                                                            ),
-                                                            onHover: () {
-                                                              // increase scroll offset
-                                                              var value =
-                                                                  _scrollController
-                                                                          .offset +
-                                                                      8;
-                                                              value =
-                                                                  value.clamp(
-                                                                0.0,
-                                                                _scrollController
-                                                                    .position
-                                                                    .maxScrollExtent,
-                                                              );
-                                                              _scrollController
-                                                                  .jumpTo(
-                                                                value,
-                                                              );
-                                                            },
-                                                            child: Container(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                          .symmetric(
-                                                                        vertical:
-                                                                            4,
-                                                                      ) *
-                                                                      scaling,
-                                                              child: const Icon(
-                                                                RadixIcons
-                                                                    .chevronDown,
-                                                              ).iconX3Small(),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      );
-                                                    },
-                                                  ),
-                                                ],
+                                                        );
+                                                      },
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
-                                            ),
-                                          ],
-                                        );
-                                      },
-                                    );
-                                  }
-                                  Widget? emptyBuilder =
-                                      widget.emptyBuilder?.call(
-                                    context,
-                                  );
-                                  if (emptyBuilder != null) {
-                                    return Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        if (widget.enableSearch)
-                                          const Divider(),
-                                        Flexible(child: emptyBuilder),
-                                      ],
-                                    );
-                                  }
-                                  return const SizedBox();
-                                },
-                              );
-                            },
-                          );
-                        },
+                                            ],
+                                          );
+                                        },
+                                      );
+                                    }
+                                    Widget? emptyBuilder = widget.emptyBuilder
+                                        ?.call(context);
+                                    if (emptyBuilder != null) {
+                                      return Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (widget.enableSearch)
+                                            const Divider(),
+                                          Flexible(child: emptyBuilder),
+                                        ],
+                                      );
+                                    }
+                                    return const SizedBox();
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -2331,7 +2465,9 @@ class EmptySelectItem extends SelectItemDelegate {
 ///
 /// Takes the build context and item index, returns the widget for that item.
 typedef SelectItemWidgetBuilder = Widget Function(
-    BuildContext context, int index);
+  BuildContext context,
+  int index,
+);
 
 /// A select item delegate that uses a builder function.
 ///

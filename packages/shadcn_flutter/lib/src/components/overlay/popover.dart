@@ -6,227 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
 
-/// Handles overlay presentation for popover components.
-///
-/// Manages the display, positioning, and lifecycle of popover overlays
-/// with support for alignment, constraints, and modal behavior.
-class PopoverOverlayHandler extends OverlayHandler {
-  /// Creates a [PopoverOverlayHandler].
-  const PopoverOverlayHandler();
-  @override
-  OverlayCompleter<T> show<T>({
-    required BuildContext context,
-    required AlignmentGeometry alignment,
-    required WidgetBuilder builder,
-    ui.Offset? position,
-    AlignmentGeometry? anchorAlignment,
-    PopoverConstraint widthConstraint = PopoverConstraint.flexible,
-    PopoverConstraint heightConstraint = PopoverConstraint.flexible,
-    Key? key,
-    bool rootOverlay = true,
-    bool modal = true,
-    bool barrierDismissable = true,
-    ui.Clip clipBehavior = Clip.none,
-    Object? regionGroupId,
-    ui.Offset? offset,
-    AlignmentGeometry? transitionAlignment,
-    EdgeInsetsGeometry? margin,
-    bool follow = true,
-    bool consumeOutsideTaps = true,
-    Anchor? anchor,
-    ValueChanged<PopoverOverlayWidgetState>? onTickFollow,
-    bool allowInvertHorizontal = true,
-    bool allowInvertVertical = true,
-    bool dismissBackdropFocus = true,
-    Duration? showDuration,
-    Duration? dismissDuration,
-    OverlayBarrier? overlayBarrier,
-  }) {
-    final Anchor resolvedAnchor =
-        (anchor ?? const ContextAnchor()).resolve(context);
-
-    BuildContext resolvedContext = context;
-    if (resolvedAnchor is ContextAnchor) {
-      resolvedContext = resolvedAnchor.context ?? context;
-    } else if (resolvedAnchor is LinkedAnchor) {
-      final registry = resolvedAnchor.registry ?? OverlayAnchorRegistry.global;
-      resolvedContext =
-          registry.find(resolvedAnchor.key)?.context ?? context;
-    }
-
-    final subscription = resolvedAnchor.subscribe();
-    if (!subscription.isVisible) {
-      final popoverEntry = OverlayPopoverEntry<T>();
-      popoverEntry.completer.complete();
-      popoverEntry.animationCompleter.complete();
-      return popoverEntry;
-    }
-
-    TextDirection textDirection = Directionality.of(resolvedContext);
-    Alignment resolvedAlignment = alignment.resolve(textDirection);
-    anchorAlignment ??= alignment * -1;
-    Alignment resolvedAnchorAlignment = anchorAlignment.resolve(textDirection);
-    final OverlayState overlay =
-        Overlay.of(resolvedContext, rootOverlay: rootOverlay);
-    final themes =
-        InheritedTheme.capture(from: resolvedContext, to: overlay.context);
-    final data = Data.capture(from: resolvedContext, to: overlay.context);
-
-    Size? anchorSize = subscription.anchorSize;
-    if (position == null) {
-      RenderBox renderBox = resolvedContext.findRenderObject() as RenderBox;
-      Offset pos = renderBox.localToGlobal(Offset.zero);
-      anchorSize ??= renderBox.size;
-      position = Offset(
-        pos.dx +
-            anchorSize.width / 2 +
-            anchorSize.width / 2 * resolvedAnchorAlignment.x,
-        pos.dy +
-            anchorSize.height / 2 +
-            anchorSize.height / 2 * resolvedAnchorAlignment.y,
-      );
-    }
-    final OverlayPopoverEntry<T> popoverEntry = OverlayPopoverEntry();
-    final GlobalKey<PopoverOverlayWidgetState> resolvedKey = key
-            is GlobalKey<PopoverOverlayWidgetState>
-        ? key
-        : GlobalKey<PopoverOverlayWidgetState>(debugLabel: 'PopoverAnchor$key');
-    popoverEntry.stateKey = resolvedKey;
-    key = resolvedKey;
-    final completer = popoverEntry.completer;
-    final animationCompleter = popoverEntry.animationCompleter;
-    ValueNotifier<bool> isClosed = ValueNotifier(false);
-    Future<T?> onClose() {
-      if (isClosed.value) return Future.value();
-      isClosed.value = true;
-      completer.complete();
-      return animationCompleter.future;
-    }
-
-    void onImmediateClose() {
-      popoverEntry.remove();
-      completer.complete();
-    }
-
-    Future<T?> onCloseWithResult(Object? value) {
-      if (isClosed.value) return Future.value();
-      isClosed.value = true;
-      completer.complete(value as T);
-      return animationCompleter.future;
-    }
-
-    popoverEntry.onClose = onClose;
-    popoverEntry.onImmediateClose = onImmediateClose;
-    popoverEntry.onCloseWithResult = onCloseWithResult;
-    OverlayEntry? barrierEntry;
-    late OverlayEntry overlayEntry;
-    if (modal) {
-      if (consumeOutsideTaps) {
-        barrierEntry = OverlayEntry(
-          builder: (context) {
-            return GestureDetector(
-              onTap: () {
-                if (!barrierDismissable || isClosed.value) return;
-                isClosed.value = true;
-                completer.complete();
-              },
-            );
-          },
-        );
-      } else {
-        barrierEntry = OverlayEntry(
-          builder: (context) {
-            return Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (event) {
-                if (!barrierDismissable || isClosed.value) return;
-                isClosed.value = true;
-                completer.complete();
-              },
-            );
-          },
-        );
-      }
-    }
-
-    overlayEntry = OverlayEntry(
-      builder: (innerContext) {
-        return RepaintBoundary(
-          child: AnimatedBuilder(
-              animation: isClosed,
-              builder: (innerContext, child) {
-                return FocusScope(
-                  autofocus: dismissBackdropFocus,
-                  canRequestFocus: !isClosed.value,
-                  child: AnimatedValueBuilder.animation(
-                      value: isClosed.value ? 0.0 : 1.0,
-                      initialValue: 0.0,
-                      curve: isClosed.value
-                          ? const Interval(0, 2 / 3)
-                          : Curves.linear,
-                      duration: isClosed.value
-                          ? (showDuration ?? kDefaultDuration)
-                          : (dismissDuration ??
-                              const Duration(milliseconds: 100)),
-                      onEnd: (value) {
-                        if (value == 0.0 && isClosed.value) {
-                          popoverEntry.remove();
-                          popoverEntry.dispose();
-                          animationCompleter.complete();
-                        }
-                      },
-                      builder: (innerContext, animation) {
-                        var popoverAnchor = PopoverOverlayWidget(
-                          animation: animation,
-                          onTapOutside: () {
-                            if (isClosed.value) return;
-                            if (!modal) {
-                              isClosed.value = true;
-                              completer.complete();
-                            }
-                          },
-                          key: key,
-                          anchor: resolvedAnchor,
-                          position: position!,
-                          alignment: resolvedAlignment,
-                          themes: themes,
-                          builder: builder,
-                          anchorSize: anchorSize,
-                          // anchorAlignment: anchorAlignment ?? alignment * -1,
-                          anchorAlignment: resolvedAnchorAlignment,
-                          widthConstraint: widthConstraint,
-                          heightConstraint: heightConstraint,
-                          regionGroupId: regionGroupId,
-                          offset: offset,
-                          transitionAlignment: transitionAlignment,
-                          margin: margin,
-                          follow: follow,
-                          consumeOutsideTaps: consumeOutsideTaps,
-                          onTickFollow: onTickFollow,
-                          allowInvertHorizontal: allowInvertHorizontal,
-                          allowInvertVertical: allowInvertVertical,
-                          data: data,
-                          onClose: onClose,
-                          onImmediateClose: onImmediateClose,
-                          onCloseWithResult: onCloseWithResult,
-                          completer: popoverEntry,
-                        );
-                        return popoverAnchor;
-                      }),
-                );
-              }),
-        );
-      },
-    );
-    popoverEntry.initialize(overlayEntry, barrierEntry);
-    if (barrierEntry != null) {
-      overlay.insert(barrierEntry);
-    }
-    overlay.insert(overlayEntry);
-    return popoverEntry;
-  }
-}
-
 /// Internal widget for rendering popover overlays.
 ///
 /// Manages positioning, constraints, and lifecycle of popover content
@@ -337,9 +116,9 @@ class PopoverOverlayWidget extends StatefulWidget {
   /// Callback when closing with a result value.
   final PopoverFutureVoidCallback<Object?>? onCloseWithResult;
 
-  /// The completer that manages this popover's lifecycle, if shown via a
-  /// [PopoverOverlayHandler]-style `show()`. When non-null, it's inherited
-  /// into the content subtree so [closeOverlay] can find it from within.
+  /// The completer that manages this popover's lifecycle, if shown via
+  /// [PopoverConfiguration.show]. When non-null, it's inherited into the
+  /// content subtree so [closeOverlay] can find it from within.
   final OverlayCompleter? completer;
 
   @override
@@ -383,7 +162,7 @@ enum PopoverConstraint {
 /// Handles dynamic positioning, anchor tracking, size constraints, and
 /// animation for popover overlays. Its lifecycle (close/closeLater) and live
 /// configuration updates are driven externally by the [OverlayPopoverEntry]
-/// (an [OverlayCompleter]) returned from [PopoverOverlayHandler.show].
+/// (an [OverlayCompleter]) returned from [PopoverConfiguration.show].
 class PopoverOverlayWidgetState extends State<PopoverOverlayWidget> {
   late Anchor _anchor;
   late AnchorSubscription _subscription;
@@ -455,7 +234,7 @@ class PopoverOverlayWidgetState extends State<PopoverOverlayWidget> {
   ///
   /// Used for continuous per-frame adjustments during follow (e.g.
   /// [NavigationMenu] recomputing a content-dependent margin on every
-  /// [PopoverOverlayHandler.show]'s `onTickFollow` tick), which is a
+  /// [PopoverConfiguration.show]'s `onTickFollow` tick), which is a
   /// different concern from swapping to a new discrete configuration.
   void updateMargin(EdgeInsetsGeometry margin) {
     if (_margin != margin) {
@@ -607,7 +386,7 @@ class PopoverOverlayWidgetState extends State<PopoverOverlayWidget> {
     final newAnchorSize = _subscription.anchorSize;
     // Map the anchor-alignment point into the overlay's coordinate space,
     // not the anchor's top-left corner. This mirrors how the initial position
-    // is computed in PopoverOverlayHandler.show (pos + anchorSize/2 * (1 +
+    // is computed in PopoverConfiguration.show (pos + anchorSize/2 * (1 +
     // anchorAlignment)), which is exactly the alignment point measured from
     // the anchor's local origin. Transforming Offset.zero instead would drop
     // the anchor-alignment offset and snap every overlay to the anchor corner.
@@ -666,24 +445,28 @@ class PopoverOverlayWidgetState extends State<PopoverOverlayWidget> {
               widthConstraint: _widthConstraint,
               heightConstraint: _heightConstraint,
               offset: _offset,
-              margin: _margin?.optionallyResolve(context) ??
+              margin:
+                  _margin?.optionallyResolve(context) ??
                   EdgeInsets.all(densityGap),
               scale: tweenValue(0.9, 1.0, widget.animation.value),
               scaleAlignment: (widget.transitionAlignment ?? _alignment)
                   .optionallyResolve(context),
               allowInvertVertical: _allowInvertVertical,
               allowInvertHorizontal: _allowInvertHorizontal,
-              liveAnchor:
-                  _useCompositeTracking ? () => _subscription.currentAnchorBox : null,
+              liveAnchor: _useCompositeTracking
+                  ? () => _subscription.currentAnchorBox
+                  : null,
               onAnchorLost: _useCompositeTracking ? _handleAnchorLost : null,
               child: child!,
             );
           },
           child: FadeTransition(
             opacity: widget.animation,
-            child: Builder(builder: (context) {
-              return widget.builder(context);
-            }),
+            child: Builder(
+              builder: (context) {
+                return widget.builder(context);
+              },
+            ),
           ),
         ),
       ),
@@ -714,18 +497,18 @@ class OverlayPopoverEntry<T> extends OverlayCompleter<T> {
   OverlayEntry? _barrierEntry;
 
   /// The key used to look up this popover's live widget state, e.g. for
-  /// [config]. Set by [PopoverOverlayHandler.show] before the popover is
+  /// [config]. Set by [PopoverConfiguration.show] before the popover is
   /// built.
   GlobalKey<PopoverOverlayWidgetState>? stateKey;
 
-  /// Invoked by [close] (animated). Set by [PopoverOverlayHandler.show].
+  /// Invoked by [close] (animated). Set by [PopoverConfiguration.show].
   Future<T?> Function()? onClose;
 
   /// Invoked by [closeLater]/immediate [close]. Set by
-  /// [PopoverOverlayHandler.show].
+  /// [PopoverConfiguration.show].
   VoidCallback? onImmediateClose;
 
-  /// Invoked by [closeWithResult]. Set by [PopoverOverlayHandler.show].
+  /// Invoked by [closeWithResult]. Set by [PopoverConfiguration.show].
   Future<T?> Function(Object? value)? onCloseWithResult;
 
   @override
@@ -908,7 +691,9 @@ class PopoverLayout extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(
-      BuildContext context, covariant PopoverLayoutRender renderObject) {
+    BuildContext context,
+    covariant PopoverLayoutRender renderObject,
+  ) {
     bool hasChanged = false;
     if (renderObject._alignment != alignment) {
       renderObject._alignment = alignment;
@@ -1024,37 +809,22 @@ class PopoverLayoutRender extends RenderShiftedBox {
   /// to its anchor.
   PopoverLayoutRender({
     RenderBox? child,
-    required Alignment alignment,
-    required Offset? position,
-    required Alignment anchorAlignment,
-    required PopoverConstraint widthConstraint,
-    required PopoverConstraint heightConstraint,
-    Size? anchorSize,
-    Offset? offset,
-    EdgeInsets margin = const EdgeInsets.all(8),
-    required double scale,
-    required Alignment scaleAlignment,
-    FilterQuality? filterQuality,
-    bool allowInvertHorizontal = true,
-    bool allowInvertVertical = true,
-    RenderBox? Function()? liveAnchor,
-    VoidCallback? onAnchorLost,
-  })  : _alignment = alignment,
-        _position = position,
-        _anchorAlignment = anchorAlignment,
-        _widthConstraint = widthConstraint,
-        _heightConstraint = heightConstraint,
-        _anchorSize = anchorSize,
-        _offset = offset,
-        _liveAnchor = liveAnchor,
-        _onAnchorLost = onAnchorLost,
-        _margin = margin,
-        _scale = scale,
-        _scaleAlignment = scaleAlignment,
-        _filterQuality = filterQuality,
-        _allowInvertHorizontal = allowInvertHorizontal,
-        _allowInvertVertical = allowInvertVertical,
-        super(child);
+    required this._alignment,
+    required this._position,
+    required this._anchorAlignment,
+    required this._widthConstraint,
+    required this._heightConstraint,
+    this._anchorSize,
+    this._offset,
+    this._margin = const EdgeInsets.all(8),
+    required this._scale,
+    required this._scaleAlignment,
+    this._filterQuality,
+    this._allowInvertHorizontal = true,
+    this._allowInvertVertical = true,
+    this._liveAnchor,
+    this._onAnchorLost,
+  }) : super(child);
 
   @override
   Size computeDryLayout(covariant BoxConstraints constraints) {
@@ -1074,7 +844,11 @@ class PopoverLayoutRender extends RenderShiftedBox {
   /// scale-in-place transform. For live tracking [targetOffset] is the popover's
   /// freshly-computed placement for the anchor's current position.
   Matrix4 _buildTransform(
-      Offset paintedOffset, Offset targetOffset, bool invertX, bool invertY) {
+    Offset paintedOffset,
+    Offset targetOffset,
+    bool invertX,
+    bool invertY,
+  ) {
     Size childSize = child!.size;
     var scaleAlignment = _scaleAlignment;
     if (invertX || invertY) {
@@ -1088,10 +862,18 @@ class PopoverLayoutRender extends RenderShiftedBox {
     Offset alignmentTranslation = scaleAlignment.alongSize(childSize);
     transform.translateByDouble(targetOffset.dx, targetOffset.dy, 0, 1);
     transform.translateByDouble(
-        alignmentTranslation.dx, alignmentTranslation.dy, 0, 1);
+      alignmentTranslation.dx,
+      alignmentTranslation.dy,
+      0,
+      1,
+    );
     transform.scaleByDouble(_scale, _scale, 1, 1);
     transform.translateByDouble(
-        -alignmentTranslation.dx, -alignmentTranslation.dy, 0, 1);
+      -alignmentTranslation.dx,
+      -alignmentTranslation.dy,
+      0,
+      1,
+    );
     transform.translateByDouble(-targetOffset.dx, -targetOffset.dy, 0, 1);
     // Innermost: shift the child from its laid-out spot to the live target.
     transform.translateByDouble(delta.dx, delta.dy, 0, 1);
@@ -1104,7 +886,11 @@ class PopoverLayoutRender extends RenderShiftedBox {
       // Use the placement computed on the last scene build so hit-testing and
       // ancestor transforms follow where the popover is actually drawn.
       return _buildTransform(
-          baseOffset, _liveOffset ?? baseOffset, _liveInvertX, _liveInvertY);
+        baseOffset,
+        _liveOffset ?? baseOffset,
+        _liveInvertX,
+        _liveInvertY,
+      );
     }
     return _buildTransform(baseOffset, baseOffset, _invertX, _invertY);
   }
@@ -1209,12 +995,16 @@ class PopoverLayoutRender extends RenderShiftedBox {
   /// Returns box constraints with min/max values for width and height.
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     double minWidth = 0;
-    final double availableMaxWidth =
-        max(0.0, constraints.maxWidth - _margin.horizontal);
+    final double availableMaxWidth = max(
+      0.0,
+      constraints.maxWidth - _margin.horizontal,
+    );
     double maxWidth = availableMaxWidth;
     double minHeight = 0;
-    final double availableMaxHeight =
-        max(0.0, constraints.maxHeight - _margin.vertical);
+    final double availableMaxHeight = max(
+      0.0,
+      constraints.maxHeight - _margin.vertical,
+    );
     double maxHeight = availableMaxHeight;
     if (_widthConstraint == PopoverConstraint.anchorFixedSize) {
       assert(_anchorSize != null, 'anchorSize must not be null');
@@ -1266,17 +1056,22 @@ class PopoverLayoutRender extends RenderShiftedBox {
   /// [_position]) and at composite time (against the anchor's live position),
   /// keeping the two perfectly consistent.
   ({Offset offset, bool invertX, bool invertY}) _computePlacement(
-      Offset? position, Size childSize, Size? anchorSize) {
+    Offset? position,
+    Size childSize,
+    Size? anchorSize,
+  ) {
     double offsetX = _offset?.dx ?? 0;
     double offsetY = _offset?.dy ?? 0;
     position ??= Offset(
       size.width / 2 + size.width / 2 * _anchorAlignment.x,
       size.height / 2 + size.height / 2 * _anchorAlignment.y,
     );
-    double x = position.dx -
+    double x =
+        position.dx -
         childSize.width / 2 -
         (childSize.width / 2 * _alignment.x);
-    double y = position.dy -
+    double y =
+        position.dy -
         childSize.height / 2 -
         (childSize.height / 2 * _alignment.y);
     double left = x - _margin.left;
@@ -1286,7 +1081,8 @@ class PopoverLayoutRender extends RenderShiftedBox {
     bool invertX = false;
     bool invertY = false;
     if ((left < 0 || right > size.width) && _allowInvertHorizontal) {
-      double invertedX = position.dx -
+      double invertedX =
+          position.dx -
           childSize.width / 2 -
           (childSize.width / 2 * -_alignment.x);
       if (anchorSize != null) {
@@ -1312,7 +1108,8 @@ class PopoverLayoutRender extends RenderShiftedBox {
       }
     }
     if ((top < 0 || bottom > size.height) && _allowInvertVertical) {
-      double invertedY = position.dy -
+      double invertedY =
+          position.dy -
           childSize.height / 2 -
           (childSize.height / 2 * -_alignment.y);
       if (anchorSize != null) {
@@ -1336,13 +1133,13 @@ class PopoverLayoutRender extends RenderShiftedBox {
     final double dx = left < 0
         ? -left
         : right > size.width
-            ? size.width - right
-            : 0;
+        ? size.width - right
+        : 0;
     final double dy = top < 0
         ? -top
         : bottom > size.height
-            ? size.height - bottom
-            : 0;
+        ? size.height - bottom
+        : 0;
     return (
       offset: Offset(x + dx + offsetX, y + dy + offsetY),
       invertX: invertX,
@@ -1382,14 +1179,20 @@ class PopoverLayoutRender extends RenderShiftedBox {
     // compositing, and this reflects the current frame's scroll offset.
     final Size anchorSize = box.size;
     final Offset anchorPoint = _anchorAlignment.alongSize(anchorSize);
-    final Offset live =
-        MatrixUtils.transformPoint(box.getTransformTo(this), anchorPoint);
+    final Offset live = MatrixUtils.transformPoint(
+      box.getTransformTo(this),
+      anchorPoint,
+    );
     final placement = _computePlacement(live, child!.size, anchorSize);
     _liveOffset = placement.offset;
     _liveInvertX = placement.invertX;
     _liveInvertY = placement.invertY;
     return _buildTransform(
-        baseOffset, placement.offset, placement.invertX, placement.invertY);
+      baseOffset,
+      placement.offset,
+      placement.invertX,
+      placement.invertY,
+    );
   }
 
   void _scheduleAnchorLost() {

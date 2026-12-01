@@ -32,7 +32,7 @@ enum InputFeaturePosition {
 ///   features: [
 ///     InputHintFeature(
 ///       popupBuilder: (context) => const Text('Enter your email'),
-///       icon: Icon(Icons.help),
+///       icon: Icon(LucideIcons.circleHelp),
 ///     ),
 ///   ],
 /// )
@@ -50,6 +50,11 @@ class InputHintFeature extends InputFeature {
   /// Whether to enable keyboard shortcut (F1) to show the hint.
   final bool enableShortcuts;
 
+  /// Whether the hint popover may adapt to a different presentation on
+  /// mobile platforms (see [showOverlay]'s `adaptive` parameter). Defaults
+  /// to `true` when null.
+  final bool? adaptiveOverlay;
+
   /// Creates an [InputHintFeature].
   ///
   /// Parameters:
@@ -60,6 +65,7 @@ class InputHintFeature extends InputFeature {
   /// - [enableShortcuts] (`bool`, default: `true`): Enable F1 keyboard shortcut.
   /// - [visibility] (`InputFeatureVisibility`, optional): Controls visibility.
   /// - [skipFocusTraversal] (`bool`, optional): Whether to skip in focus order.
+  /// - [adaptiveOverlay] (`bool?`, optional): whether `adaptiveConversion` runs for this overlay.
   const InputHintFeature({
     super.visibility,
     super.skipFocusTraversal,
@@ -67,6 +73,7 @@ class InputHintFeature extends InputFeature {
     this.position = InputFeaturePosition.trailing,
     this.icon,
     this.enableShortcuts = true,
+    this.adaptiveOverlay,
   });
 
   @override
@@ -78,24 +85,27 @@ class _InputHintFeatureState extends InputFeatureState<InputHintFeature> {
   void _showPopup(BuildContext context) {
     _popoverController.show(
       context,
-      PopoverConfiguration(
-        builder: feature.popupBuilder,
+      const PopoverConfiguration(
         alignment: AlignmentDirectional.topCenter,
         anchorAlignment: AlignmentDirectional.bottomCenter,
       ),
+      builder: feature.popupBuilder,
+      adaptive: feature.adaptiveOverlay ?? true,
     );
   }
 
   @override
   Iterable<Widget> buildTrailing() sync* {
     if (feature.position == InputFeaturePosition.trailing) {
-      yield Builder(builder: (context) {
-        return IconButton.text(
-          icon: feature.icon ?? const Icon(LucideIcons.info),
-          onPressed: () => _showPopup(context),
-          density: ButtonDensity.compact,
-        );
-      });
+      yield Builder(
+        builder: (context) {
+          return IconButton.text(
+            icon: feature.icon ?? const Icon(LucideIcons.info),
+            onPressed: () => _showPopup(context),
+            density: ButtonDensity.compact,
+          );
+        },
+      );
     }
   }
 
@@ -129,9 +139,10 @@ class _InputHintFeatureState extends InputFeatureState<InputHintFeature> {
           onInvoke: (intent, [context]) {
             if (context == null) {
               throw FlutterError(
-                  'CallbackContextAction was invoked without a valid BuildContext. '
-                  'This likely indicates a problem in the action system. '
-                  'Context must not be null when invoking InputShowHintIntent.');
+                'CallbackContextAction was invoked without a valid BuildContext. '
+                'This likely indicates a problem in the action system. '
+                'Context must not be null when invoking InputShowHintIntent.',
+              );
             }
             _showPopup(context);
             return true;
@@ -277,9 +288,7 @@ class _InputPasswordToggleFeatureState
 
   @override
   TextField interceptInput(TextField input) {
-    return input.copyWith(
-      obscureText: () => _obscureText ?? false,
-    );
+    return input.copyWith(obscureText: () => _obscureText ?? false);
   }
 }
 
@@ -497,14 +506,13 @@ class InputAutoCompleteFeature extends InputFeature {
   /// Constraints for the popover size.
   final BoxConstraints? popoverConstraints;
 
-  /// Width constraint for the popover.
-  final PopoverConstraint? popoverWidthConstraint;
+  /// Overrides the [OverlayConfiguration] used to present the suggestion
+  /// popover.
+  final OverlayConfiguration? overlayConfiguration;
 
-  /// Anchor alignment for the popover.
-  final AlignmentDirectional? popoverAnchorAlignment;
-
-  /// Popover alignment relative to the anchor.
-  final AlignmentDirectional? popoverAlignment;
+  /// Whether the suggestion popover may adapt to a different presentation on
+  /// mobile platforms (see [showOverlay]'s `adaptive` parameter).
+  final bool? adaptiveOverlay;
 
   /// Autocomplete mode (e.g., popover or inline).
   final AutoCompleteMode mode;
@@ -515,9 +523,8 @@ class InputAutoCompleteFeature extends InputFeature {
   /// - [querySuggestions] (`SuggestionBuilder`, required): Provides suggestions.
   /// - [child] (`Widget`, required): Content for suggestion items.
   /// - [popoverConstraints] (`BoxConstraints?`, optional): Size constraints.
-  /// - [popoverWidthConstraint] (`PopoverConstraint?`, optional): Width constraint.
-  /// - [popoverAnchorAlignment] (`AlignmentDirectional?`, optional): Anchor alignment.
-  /// - [popoverAlignment] (`AlignmentDirectional?`, optional): Popover alignment.
+  /// - [overlayConfiguration] (`OverlayConfiguration?`, optional): overrides the popover presentation.
+  /// - [adaptiveOverlay] (`bool?`, optional): whether `adaptiveConversion` runs for this overlay.
   /// - [mode] (`AutoCompleteMode`, required): Autocomplete display mode.
   /// - [visibility] (`InputFeatureVisibility`, optional): Controls visibility.
   /// - [skipFocusTraversal] (`bool`, optional): Whether to skip in focus order.
@@ -527,9 +534,8 @@ class InputAutoCompleteFeature extends InputFeature {
     required this.querySuggestions,
     required this.child,
     this.popoverConstraints,
-    this.popoverWidthConstraint,
-    this.popoverAnchorAlignment,
-    this.popoverAlignment,
+    this.overlayConfiguration,
+    this.adaptiveOverlay,
     this.mode = AutoCompleteMode.replaceWord,
   });
 
@@ -540,8 +546,9 @@ class InputAutoCompleteFeature extends InputFeature {
 class _AutoCompleteFeatureState
     extends InputFeatureState<InputAutoCompleteFeature> {
   final GlobalKey _key = GlobalKey();
-  final ValueNotifier<FutureOr<Iterable<String>>?> _suggestions =
-      ValueNotifier(null);
+  final ValueNotifier<FutureOr<Iterable<String>>?> _suggestions = ValueNotifier(
+    null,
+  );
 
   @override
   void onTextChanged(String text) {
@@ -560,13 +567,15 @@ class _AutoCompleteFeatureState
             builder: (context, snapshot) {
               return AutoComplete(
                 key: _key,
-                suggestions:
-                    snapshot.hasData ? snapshot.requireData.toList() : const [],
-                popoverConstraints: feature.popoverConstraints,
-                popoverWidthConstraint: feature.popoverWidthConstraint,
-                popoverAnchorAlignment: feature.popoverAnchorAlignment,
-                popoverAlignment: feature.popoverAlignment,
-                mode: feature.mode,
+                suggestions: snapshot.hasData
+                    ? snapshot.requireData.toList()
+                    : const [],
+                overlayConfiguration: feature.overlayConfiguration,
+                theme: AutoCompleteTheme(
+                  popoverConstraints: feature.popoverConstraints,
+                  adaptiveOverlay: feature.adaptiveOverlay,
+                  mode: feature.mode,
+                ),
                 child: child!,
               );
             },
@@ -575,11 +584,12 @@ class _AutoCompleteFeatureState
         return AutoComplete(
           key: _key,
           suggestions: suggestions == null ? const [] : suggestions.toList(),
-          popoverConstraints: feature.popoverConstraints,
-          popoverWidthConstraint: feature.popoverWidthConstraint,
-          popoverAnchorAlignment: feature.popoverAnchorAlignment,
-          popoverAlignment: feature.popoverAlignment,
-          mode: feature.mode,
+          overlayConfiguration: feature.overlayConfiguration,
+          theme: AutoCompleteTheme(
+            popoverConstraints: feature.popoverConstraints,
+            adaptiveOverlay: feature.adaptiveOverlay,
+            mode: feature.mode,
+          ),
           child: child!,
         );
       },
@@ -737,50 +747,53 @@ class _InputSpinnerFeatureState extends InputFeatureState<InputSpinnerFeature> {
   }
 
   Widget _buildButtons() {
-    return Builder(builder: (context) {
-      final theme = Theme.of(context);
-      return ValueListenableBuilder<TextEditingValue>(
-        valueListenable: controller,
-        builder: (context, value, child) {
-          final currentValue = _effectiveValue();
-          final clampedValue =
-              currentValue == null ? null : _clampValue(currentValue);
-          final canIncrease = _canIncrease(clampedValue);
-          final canDecrease = _canDecrease(clampedValue);
-          return Column(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              IconButton.text(
-                icon: Transform.translate(
-                  offset: Offset(0, -1 * theme.scaling),
-                  child: Transform.scale(
-                    alignment: Alignment.center,
-                    scale: 1.5,
-                    child: const Icon(LucideIcons.chevronUp),
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        return ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, child) {
+            final currentValue = _effectiveValue();
+            final clampedValue = currentValue == null
+                ? null
+                : _clampValue(currentValue);
+            final canIncrease = _canIncrease(clampedValue);
+            final canDecrease = _canDecrease(clampedValue);
+            return Column(
+              mainAxisSize: MainAxisSize.max,
+              children: [
+                IconButton.text(
+                  icon: Transform.translate(
+                    offset: Offset(0, -1 * theme.scaling),
+                    child: Transform.scale(
+                      alignment: Alignment.center,
+                      scale: 1.5,
+                      child: const Icon(LucideIcons.chevronUp),
+                    ),
                   ),
+                  onPressed: canIncrease ? _increase : null,
+                  density: ButtonDensity.compact,
+                  size: ButtonSize.xSmall,
                 ),
-                onPressed: canIncrease ? _increase : null,
-                density: ButtonDensity.compact,
-                size: ButtonSize.xSmall,
-              ),
-              IconButton.text(
-                icon: Transform.translate(
-                  offset: Offset(0, 1 * theme.scaling),
-                  child: Transform.scale(
-                    alignment: Alignment.center,
-                    scale: 1.5,
-                    child: const Icon(LucideIcons.chevronDown),
+                IconButton.text(
+                  icon: Transform.translate(
+                    offset: Offset(0, 1 * theme.scaling),
+                    child: Transform.scale(
+                      alignment: Alignment.center,
+                      scale: 1.5,
+                      child: const Icon(LucideIcons.chevronDown),
+                    ),
                   ),
+                  onPressed: canDecrease ? _decrease : null,
+                  density: ButtonDensity.compact,
+                  size: ButtonSize.xSmall,
                 ),
-                onPressed: canDecrease ? _decrease : null,
-                density: ButtonDensity.compact,
-                size: ButtonSize.xSmall,
-              ),
-            ],
-          );
-        },
-      );
-    });
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -935,8 +948,9 @@ class _InputStepperButtonFeatureState
       valueListenable: controller,
       builder: (context, value, child) {
         final currentValue = _effectiveValue();
-        final clampedValue =
-            currentValue == null ? null : _clampValue(currentValue);
+        final clampedValue = currentValue == null
+            ? null
+            : _clampValue(currentValue);
         final canApplyStep = _canApplyStep(clampedValue);
         return AspectRatio(
           aspectRatio: 1,
@@ -1044,7 +1058,7 @@ class _InputCopyFeatureState extends InputFeatureState<InputCopyFeature> {
 /// TextField(
 ///   features: [
 ///     InputLeadingFeature(
-///       Icon(Icons.search),
+///       Icon(LucideIcons.search),
 ///     ),
 ///   ],
 /// )
@@ -1086,7 +1100,7 @@ class _InputLeadingFeatureState extends InputFeatureState<InputLeadingFeature> {
 /// TextField(
 ///   features: [
 ///     InputTrailingFeature(
-///       Icon(Icons.arrow_forward),
+///       Icon(LucideIcons.arrowRight),
 ///     ),
 ///   ],
 /// )

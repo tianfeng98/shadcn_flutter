@@ -21,6 +21,11 @@ class NavigationMenuTheme extends ComponentThemeData {
   /// Offset for the popover relative to the trigger.
   final Offset? offset;
 
+  /// Whether the popover may adapt to a different presentation on mobile
+  /// platforms (see [showOverlay]'s `adaptive` parameter), when not
+  /// overridden per-instance by [NavigationMenu.adaptiveOverlay].
+  final bool? adaptiveOverlay;
+
   /// Creates a [NavigationMenuTheme] with the specified appearance properties.
   ///
   /// All parameters are optional and will fall back to default values
@@ -32,6 +37,7 @@ class NavigationMenuTheme extends ComponentThemeData {
   /// - [surfaceBlur] (double?, optional): Blur effect intensity for popover
   /// - [margin] (EdgeInsetsGeometry?, optional): Space around the popover
   /// - [offset] (Offset?, optional): Position offset relative to trigger
+  /// - [adaptiveOverlay] (bool?, optional): whether `adaptiveConversion` runs for this overlay
   ///
   /// Example:
   /// ```dart
@@ -47,6 +53,7 @@ class NavigationMenuTheme extends ComponentThemeData {
     this.surfaceBlur,
     this.margin,
     this.offset,
+    this.adaptiveOverlay,
   });
 
   /// Returns a copy of this theme with the given fields replaced.
@@ -55,13 +62,18 @@ class NavigationMenuTheme extends ComponentThemeData {
     ValueGetter<double?>? surfaceBlur,
     ValueGetter<EdgeInsetsGeometry?>? margin,
     ValueGetter<Offset?>? offset,
+    ValueGetter<bool?>? adaptiveOverlay,
   }) {
     return NavigationMenuTheme(
-      surfaceOpacity:
-          surfaceOpacity == null ? this.surfaceOpacity : surfaceOpacity(),
+      surfaceOpacity: surfaceOpacity == null
+          ? this.surfaceOpacity
+          : surfaceOpacity(),
       surfaceBlur: surfaceBlur == null ? this.surfaceBlur : surfaceBlur(),
       margin: margin == null ? this.margin : margin(),
       offset: offset == null ? this.offset : offset(),
+      adaptiveOverlay: adaptiveOverlay == null
+          ? this.adaptiveOverlay
+          : adaptiveOverlay(),
     );
   }
 
@@ -72,11 +84,13 @@ class NavigationMenuTheme extends ComponentThemeData {
         other.surfaceOpacity == surfaceOpacity &&
         other.surfaceBlur == surfaceBlur &&
         other.margin == margin &&
-        other.offset == offset;
+        other.offset == offset &&
+        other.adaptiveOverlay == adaptiveOverlay;
   }
 
   @override
-  int get hashCode => Object.hash(surfaceOpacity, surfaceBlur, margin, offset);
+  int get hashCode =>
+      Object.hash(surfaceOpacity, surfaceBlur, margin, offset, adaptiveOverlay);
 }
 
 /// An individual menu item within a [NavigationMenu].
@@ -141,12 +155,16 @@ class NavigationMenuItem extends StatefulWidget {
   /// NavigationMenuItem(
   ///   onPressed: _handleNavigation,
   ///   child: Row(
-  ///     children: [Icon(Icons.home), Text('Home')],
+  ///     children: [Icon(LucideIcons.house), Text('Home')],
   ///   ),
   /// )
   /// ```
-  const NavigationMenuItem(
-      {super.key, this.onPressed, this.content, required this.child});
+  const NavigationMenuItem({
+    super.key,
+    this.onPressed,
+    this.content,
+    required this.child,
+  });
 
   @override
   State<NavigationMenuItem> createState() => NavigationMenuItemState();
@@ -162,17 +180,16 @@ class NavigationMenuItemState extends State<NavigationMenuItem> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     var newMenuState = Data.maybeOf<NavigationMenuState>(context);
-    assert(newMenuState != null,
-        'NavigationItem must be a descendant of NavigationMenu');
+    assert(
+      newMenuState != null,
+      'NavigationItem must be a descendant of NavigationMenu',
+    );
     if (_menuState != newMenuState) {
       _menuState = newMenuState;
       if (widget.content != null) {
-        _menuState!._attachContentBuilder(
-          this,
-          (context) {
-            return widget.content!;
-          },
-        );
+        _menuState!._attachContentBuilder(this, (context) {
+          return widget.content!;
+        });
       }
     }
   }
@@ -182,12 +199,9 @@ class NavigationMenuItemState extends State<NavigationMenuItem> {
     super.didUpdateWidget(oldWidget);
     if (widget.content != oldWidget.content) {
       if (widget.content != null) {
-        _menuState!._attachContentBuilder(
-          this,
-          (context) {
-            return widget.content!;
-          },
-        );
+        _menuState!._attachContentBuilder(this, (context) {
+          return widget.content!;
+        });
       } else {
         _menuState!._contentBuilders.remove(this);
       }
@@ -206,48 +220,49 @@ class NavigationMenuItemState extends State<NavigationMenuItem> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AnimatedBuilder(
-        animation: Listenable.merge(
-            [_menuState!._activeIndex, _menuState!._overlayController]),
-        builder: (context, child) {
-          return Button(
-            style: const ButtonStyle.ghost().copyWith(
-              decoration: (context, states, value) {
-                if (_menuState!.isActive(this)) {
-                  return (value as BoxDecoration).copyWith(
-                    borderRadius: BorderRadius.circular(theme.radiusMd),
-                    color: theme.colorScheme.muted.scaleAlpha(0.8),
-                  );
-                }
-                return value;
-              },
-            ),
-            trailing: widget.content != null
-                ? AnimatedRotation(
-                    duration: kDefaultDuration,
-                    turns: _menuState!.isActive(this) ? 0.5 : 0,
-                    child: const Icon(
-                      RadixIcons.chevronDown,
-                    ).iconXSmall(),
-                  )
-                : null,
-            onHover: (hovered) {
-              if (hovered) {
-                _menuState!._activate(this);
+      animation: Listenable.merge([
+        _menuState!._activeIndex,
+        _menuState!._overlayController,
+      ]),
+      builder: (context, child) {
+        return Button(
+          style: const ButtonStyle.ghost().copyWith(
+            decoration: (context, states, value) {
+              if (_menuState!.isActive(this)) {
+                return (value as BoxDecoration).copyWith(
+                  borderRadius: BorderRadius.circular(theme.radiusMd),
+                  color: theme.colorScheme.muted.scaleAlpha(0.8),
+                );
               }
+              return value;
             },
-            onPressed: widget.onPressed != null || widget.content != null
-                ? () {
-                    if (widget.onPressed != null) {
-                      widget.onPressed!();
-                    }
-                    if (widget.content != null) {
-                      _menuState!._activate(this);
-                    }
+          ),
+          trailing: widget.content != null
+              ? AnimatedRotation(
+                  duration: kDefaultDuration,
+                  turns: _menuState!.isActive(this) ? 0.5 : 0,
+                  child: const Icon(RadixIcons.chevronDown).iconXSmall(),
+                )
+              : null,
+          onHover: (hovered) {
+            if (hovered) {
+              _menuState!._activate(this);
+            }
+          },
+          onPressed: widget.onPressed != null || widget.content != null
+              ? () {
+                  if (widget.onPressed != null) {
+                    widget.onPressed!();
                   }
-                : null,
-            child: widget.child,
-          );
-        });
+                  if (widget.content != null) {
+                    _menuState!._activate(this);
+                  }
+                }
+              : null,
+          child: widget.child,
+        );
+      },
+    );
   }
 }
 
@@ -265,7 +280,7 @@ class NavigationMenuItemState extends State<NavigationMenuItem> {
 /// Example:
 /// ```dart
 /// NavigationMenuContent(
-///   leading: Icon(Icons.dashboard),
+///   leading: Icon(LucideIcons.layoutDashboard),
 ///   title: Text('Dashboard'),
 ///   content: Text('View project analytics and metrics'),
 ///   onPressed: () => Navigator.pushNamed(context, '/dashboard'),
@@ -318,10 +333,10 @@ class NavigationMenuContent extends StatelessWidget {
   /// Example:
   /// ```dart
   /// NavigationMenuContent(
-  ///   leading: Icon(Icons.settings),
+  ///   leading: Icon(LucideIcons.settings),
   ///   title: Text('Settings'),
   ///   content: Text('Manage application preferences'),
-  ///   trailing: Icon(Icons.arrow_forward_ios, size: 16),
+  ///   trailing: Icon(LucideIcons.chevronRight, size: 16),
   ///   onPressed: _openSettings,
   /// )
   /// ```
@@ -352,7 +367,7 @@ class NavigationMenuContent extends StatelessWidget {
         content: content?.muted(),
         trailing: trailing,
         leading: leading,
-        mainAxisAlignment: MainAxisAlignment.start,
+        theme: BasicTheme(mainAxisAlignment: MainAxisAlignment.start),
       ),
     ).constrained(maxWidth: 16 * 16 * scaling);
   }
@@ -454,32 +469,37 @@ class NavigationMenuContentList extends StatelessWidget {
     for (final child in children) {
       columns.add(Expanded(child: child));
       if (columns.length == crossAxisCount) {
-        rows.add(IntrinsicWidth(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: columns.joinSeparator(SizedBox(height: spacing)),
+        rows.add(
+          IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: columns.joinSeparator(SizedBox(height: spacing)),
+            ),
           ),
-        ));
+        );
         columns = [];
       }
     }
     if (columns.isNotEmpty) {
-      rows.add(IntrinsicWidth(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: columns.joinSeparator(SizedBox(height: runSpacing)),
+      rows.add(
+        IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: columns.joinSeparator(SizedBox(height: runSpacing)),
+          ),
         ),
-      ));
+      );
     }
     return IntrinsicWidth(
       child: IntrinsicHeight(
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: (reverse ? rows.reversed.toList() : rows)
-              .joinSeparator(SizedBox(width: spacing)),
+          children: (reverse ? rows.reversed.toList() : rows).joinSeparator(
+            SizedBox(width: spacing),
+          ),
         ),
       ),
     );
@@ -524,7 +544,8 @@ class NavigationMenuContentList extends StatelessWidget {
 ///   ],
 /// )
 /// ```
-class NavigationMenu extends StatefulWidget {
+class NavigationMenu extends StatefulWidget
+    implements Styleable<NavigationMenuTheme> {
   /// Opacity level for the popover surface background.
   ///
   /// Controls the transparency of the dropdown content's background.
@@ -546,6 +567,15 @@ class NavigationMenu extends StatefulWidget {
   /// dropdown functionality or simple press actions.
   final List<Widget> children;
 
+  /// Whether the popover may adapt to a different presentation on mobile
+  /// platforms (see [showOverlay]'s `adaptive` parameter).
+  @Deprecated('Use theme: NavigationMenuTheme(adaptiveOverlay: ...) instead.')
+  final bool? adaptiveOverlay;
+
+  /// {@macro shadcn_flutter.Styleable.theme}
+  @override
+  final NavigationMenuTheme? theme;
+
   /// Creates a [NavigationMenu] with the specified items and appearance.
   ///
   /// The [children] parameter is required and should contain
@@ -556,6 +586,7 @@ class NavigationMenu extends StatefulWidget {
   /// - [surfaceOpacity] (double?, optional): Popover background opacity
   /// - [surfaceBlur] (double?, optional): Popover backdrop blur intensity
   /// - [children] (`List<Widget>`, required): Menu items to display
+  /// - [adaptiveOverlay] (bool?, optional): whether `adaptiveConversion` runs for this overlay
   ///
   /// Example:
   /// ```dart
@@ -572,6 +603,8 @@ class NavigationMenu extends StatefulWidget {
     this.surfaceOpacity,
     this.surfaceBlur,
     required this.children,
+    this.adaptiveOverlay,
+    this.theme,
   });
 
   @override
@@ -594,7 +627,9 @@ class NavigationMenuState extends State<NavigationMenu> {
   int _hoverCount = 0;
 
   void _attachContentBuilder(
-      NavigationMenuItemState key, WidgetBuilder builder) {
+    NavigationMenuItemState key,
+    WidgetBuilder builder,
+  ) {
     _contentBuilders[key] = builder;
   }
 
@@ -626,25 +661,32 @@ class NavigationMenuState extends State<NavigationMenu> {
     final theme = Theme.of(context);
     final scaling = theme.scaling;
     final densityGap = theme.density.baseGap * scaling;
-    final compTheme = ComponentTheme.maybeOf<NavigationMenuTheme>(context);
+    final compTheme =
+        widget.theme ?? ComponentTheme.maybeOf<NavigationMenuTheme>(context);
+    final adaptiveOverlay = styleValue(
+      widgetValue: widget.adaptiveOverlay,
+      themeValue: compTheme?.adaptiveOverlay,
+      defaultValue: true,
+    );
     _overlayController.show(
       context,
       PopoverConfiguration(
         alignment: Alignment.topCenter,
         regionGroupId: this,
         offset: compTheme?.offset ?? Offset(0, densityGap * 0.5),
-        builder: buildPopover,
         modal: false,
         margin:
             requestMargin() ?? compTheme?.margin ?? EdgeInsets.all(densityGap),
         allowInvertHorizontal: false,
         allowInvertVertical: false,
         onTickFollow: (value) {
-          value.updateMargin(requestMargin() ??
-              compTheme?.margin ??
-              EdgeInsets.all(densityGap));
+          value.updateMargin(
+            requestMargin() ?? compTheme?.margin ?? EdgeInsets.all(densityGap),
+          );
         },
       ),
+      builder: buildPopover,
+      adaptive: adaptiveOverlay,
     );
   }
 
@@ -705,8 +747,10 @@ class NavigationMenuState extends State<NavigationMenu> {
   /// Returns: `Widget` — the popover widget
   Widget buildPopover(BuildContext context) {
     final theme = Theme.of(context);
-    final compTheme = ComponentTheme.maybeOf<NavigationMenuTheme>(context);
-    final surfaceOpacity = widget.surfaceOpacity ??
+    final compTheme =
+        widget.theme ?? ComponentTheme.maybeOf<NavigationMenuTheme>(context);
+    final surfaceOpacity =
+        widget.surfaceOpacity ??
         compTheme?.surfaceOpacity ??
         theme.surfaceOpacity;
     final surfaceBlur =
@@ -725,63 +769,66 @@ class NavigationMenuState extends State<NavigationMenu> {
         });
       },
       child: AnimatedBuilder(
-          animation: _activeIndex,
-          builder: (context, child) {
-            return AnimatedValueBuilder<double>(
-              value: _activeIndex.value.toDouble(),
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, child) {
-                int currentIndex = _activeIndex.value;
-                List<Widget> children = [];
-                if (currentIndex - 1 >= 0) {
-                  children.add(
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      child: Opacity(
-                        opacity: (1 + value - currentIndex).clamp(0.0, 1.0),
-                        child: FractionalTranslation(
-                          translation: Offset(-value + currentIndex - 1, 0),
-                          child: buildContent(currentIndex - 1),
-                        ),
+        animation: _activeIndex,
+        builder: (context, child) {
+          return AnimatedValueBuilder<double>(
+            value: _activeIndex.value.toDouble(),
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, child) {
+              int currentIndex = _activeIndex.value;
+              List<Widget> children = [];
+              if (currentIndex - 1 >= 0) {
+                children.add(
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    child: Opacity(
+                      opacity: (1 + value - currentIndex).clamp(0.0, 1.0),
+                      child: FractionalTranslation(
+                        translation: Offset(-value + currentIndex - 1, 0),
+                        child: buildContent(currentIndex - 1),
                       ),
                     ),
-                  );
-                }
-                if (currentIndex + 1 < widget.children.length) {
-                  children.add(
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: Opacity(
-                        opacity: (1 - value + currentIndex).clamp(0.0, 1.0),
-                        child: FractionalTranslation(
-                          translation: Offset(-value + currentIndex + 1, 0),
-                          child: buildContent(currentIndex + 1),
-                        ),
+                  ),
+                );
+              }
+              if (currentIndex + 1 < widget.children.length) {
+                children.add(
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Opacity(
+                      opacity: (1 - value + currentIndex).clamp(0.0, 1.0),
+                      child: FractionalTranslation(
+                        translation: Offset(-value + currentIndex + 1, 0),
+                        child: buildContent(currentIndex + 1),
                       ),
                     ),
-                  );
-                }
-                return OutlinedContainer(
-                  clipBehavior: Clip.antiAlias,
+                  ),
+                );
+              }
+              return OutlinedContainer(
+                clipBehavior: Clip.antiAlias,
+                theme: OutlinedContainerTheme(
                   borderRadius: theme.borderRadiusMd,
                   surfaceOpacity: surfaceOpacity,
                   surfaceBlur: surfaceBlur,
-                  child: Stack(
-                    children: [
-                      ...children,
-                      FractionalTranslation(
-                        translation: Offset(-value + currentIndex, 0),
-                        child: buildContent(currentIndex),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            );
-          }),
+                ),
+                child: Stack(
+                  children: [
+                    ...children,
+                    FractionalTranslation(
+                      translation: Offset(-value + currentIndex, 0),
+                      child: buildContent(currentIndex),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 
@@ -794,10 +841,11 @@ class NavigationMenuState extends State<NavigationMenu> {
       Offset globalPosition = box.localToGlobal(Offset.zero);
       Size size = box.size;
       return EdgeInsets.only(
-          left: globalPosition.dx,
-          top: globalPosition.dy + size.height,
-          right: 8,
-          bottom: 8);
+        left: globalPosition.dx,
+        top: globalPosition.dy + size.height,
+        right: 8,
+        bottom: 8,
+      );
     }
     return null;
   }

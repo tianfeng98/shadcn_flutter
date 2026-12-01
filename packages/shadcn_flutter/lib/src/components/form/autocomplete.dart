@@ -24,23 +24,14 @@ class AutoCompleteTheme extends ComponentThemeData {
   /// Defaults to a maximum height of 300 logical pixels when null.
   final BoxConstraints? popoverConstraints;
 
-  /// Width constraint strategy for the autocomplete popover.
-  ///
-  /// Determines how the popover width relates to its anchor (the text field).
-  /// Options include matching anchor width, flexible sizing, or fixed dimensions.
-  final PopoverConstraint? popoverWidthConstraint;
+  /// Overrides the [OverlayConfiguration] used to present the suggestion
+  /// popover, when not overridden per-instance by [AutoComplete.overlayConfiguration].
+  final OverlayConfiguration? overlayConfiguration;
 
-  /// Alignment point on the anchor widget where the popover attaches.
-  ///
-  /// Specifies which edge/corner of the text field the popover should align to.
-  /// Defaults to bottom-start (bottom-left in LTR, bottom-right in RTL).
-  final AlignmentDirectional? popoverAnchorAlignment;
-
-  /// Alignment point on the popover that aligns with the anchor point.
-  ///
-  /// Specifies which edge/corner of the popover aligns with the anchor alignment.
-  /// Defaults to top-start (top-left in LTR, top-right in RTL).
-  final AlignmentDirectional? popoverAlignment;
+  /// Whether the suggestion popover may adapt to a different presentation on
+  /// mobile platforms (see [showOverlay]'s `adaptive` parameter), when not
+  /// overridden per-instance by [AutoComplete.adaptiveOverlay].
+  final bool? adaptiveOverlay;
 
   /// Default mode for how suggestions are applied to text fields.
   ///
@@ -53,9 +44,8 @@ class AutoCompleteTheme extends ComponentThemeData {
   /// All parameters are optional and will use framework defaults when null.
   const AutoCompleteTheme({
     this.popoverConstraints,
-    this.popoverWidthConstraint,
-    this.popoverAnchorAlignment,
-    this.popoverAlignment,
+    this.overlayConfiguration,
+    this.adaptiveOverlay,
     this.mode,
   });
 
@@ -65,23 +55,20 @@ class AutoCompleteTheme extends ComponentThemeData {
   /// overrides while preserving existing values for unspecified properties.
   AutoCompleteTheme copyWith({
     ValueGetter<BoxConstraints?>? popoverConstraints,
-    ValueGetter<PopoverConstraint?>? popoverWidthConstraint,
-    ValueGetter<AlignmentDirectional?>? popoverAnchorAlignment,
-    ValueGetter<AlignmentDirectional?>? popoverAlignment,
+    ValueGetter<OverlayConfiguration?>? overlayConfiguration,
+    ValueGetter<bool?>? adaptiveOverlay,
     ValueGetter<AutoCompleteMode?>? mode,
   }) {
     return AutoCompleteTheme(
       popoverConstraints: popoverConstraints == null
           ? this.popoverConstraints
           : popoverConstraints(),
-      popoverWidthConstraint: popoverWidthConstraint == null
-          ? this.popoverWidthConstraint
-          : popoverWidthConstraint(),
-      popoverAnchorAlignment: popoverAnchorAlignment == null
-          ? this.popoverAnchorAlignment
-          : popoverAnchorAlignment(),
-      popoverAlignment:
-          popoverAlignment == null ? this.popoverAlignment : popoverAlignment(),
+      overlayConfiguration: overlayConfiguration == null
+          ? this.overlayConfiguration
+          : overlayConfiguration(),
+      adaptiveOverlay: adaptiveOverlay == null
+          ? this.adaptiveOverlay
+          : adaptiveOverlay(),
       mode: mode == null ? this.mode : mode(),
     );
   }
@@ -91,15 +78,18 @@ class AutoCompleteTheme extends ComponentThemeData {
     if (identical(this, other)) return true;
     return other is AutoCompleteTheme &&
         other.popoverConstraints == popoverConstraints &&
-        other.popoverWidthConstraint == popoverWidthConstraint &&
-        other.popoverAnchorAlignment == popoverAnchorAlignment &&
-        other.popoverAlignment == popoverAlignment &&
+        other.overlayConfiguration == overlayConfiguration &&
+        other.adaptiveOverlay == adaptiveOverlay &&
         other.mode == mode;
   }
 
   @override
-  int get hashCode => Object.hash(popoverConstraints, popoverWidthConstraint,
-      popoverAnchorAlignment, popoverAlignment, mode);
+  int get hashCode => Object.hash(
+    popoverConstraints,
+    overlayConfiguration,
+    adaptiveOverlay,
+    mode,
+  );
 }
 
 /// Intelligent autocomplete functionality with customizable suggestion handling.
@@ -132,7 +122,8 @@ class AutoCompleteTheme extends ComponentThemeData {
 ///   ),
 /// )
 /// ```
-class AutoComplete extends StatefulWidget {
+class AutoComplete extends StatefulWidget
+    implements Styleable<AutoCompleteTheme> {
   /// List of suggestions to display in the autocomplete popover.
   ///
   /// When non-empty, triggers the popover to appear with selectable options.
@@ -151,30 +142,26 @@ class AutoComplete extends StatefulWidget {
   ///
   /// Overrides the theme default. Controls maximum/minimum dimensions of the
   /// suggestion list. When null, uses theme value or framework default.
+  @Deprecated('Use theme: AutoCompleteTheme(popoverConstraints: ...) instead.')
   final BoxConstraints? popoverConstraints;
 
-  /// Width constraint strategy for the autocomplete popover.
-  ///
-  /// Overrides the theme default. Determines how popover width relates to
-  /// the anchor widget. When null, uses theme value or matches anchor width.
-  final PopoverConstraint? popoverWidthConstraint;
+  /// Overrides the [OverlayConfiguration] used to present the suggestion
+  /// popover. When null, uses the theme value, or a default
+  /// [PopoverConfiguration] (`AlignmentDirectional.topStart` /
+  /// `AlignmentDirectional.bottomStart`, `PopoverConstraint.anchorFixedSize`).
+  final OverlayConfiguration? overlayConfiguration;
 
-  /// Alignment point on the anchor widget for popover attachment.
-  ///
-  /// Overrides the theme default. Specifies which edge/corner of the child
-  /// widget the popover aligns to. When null, uses theme or bottom-start.
-  final AlignmentDirectional? popoverAnchorAlignment;
-
-  /// Alignment point on the popover for anchor attachment.
-  ///
-  /// Overrides the theme default. Specifies which edge/corner of the popover
-  /// aligns with the anchor point. When null, uses theme or top-start.
-  final AlignmentDirectional? popoverAlignment;
+  /// Whether the suggestion popover may adapt to a different presentation on
+  /// mobile platforms (see [showOverlay]'s `adaptive` parameter). Defaults to
+  /// `false` — the suggestion popup should always be a real anchored popover.
+  @Deprecated('Use theme: AutoCompleteTheme(adaptiveOverlay: ...) instead.')
+  final bool? adaptiveOverlay;
 
   /// Text replacement strategy when a suggestion is selected.
   ///
   /// Overrides the theme default. Controls how selected suggestions modify
   /// the text field content. When null, uses theme or [AutoCompleteMode.replaceWord].
+  @Deprecated('Use theme: AutoCompleteTheme(mode: ...) instead.')
   final AutoCompleteMode? mode;
 
   /// Function to customize suggestion text before application.
@@ -183,6 +170,10 @@ class AutoComplete extends StatefulWidget {
   /// text inserted into the field. Useful for adding prefixes, suffixes, or
   /// formatting. Defaults to returning the suggestion unchanged.
   final AutoCompleteCompleter completer;
+
+  /// {@macro shadcn_flutter.Styleable.theme}
+  @override
+  final AutoCompleteTheme? theme;
 
   /// Creates an [AutoComplete] widget.
   ///
@@ -194,9 +185,8 @@ class AutoComplete extends StatefulWidget {
   /// - [suggestions] (`List<String>`, required): available autocomplete options
   /// - [child] (Widget, required): widget to receive autocomplete functionality
   /// - [popoverConstraints] (BoxConstraints?, optional): popover size limits
-  /// - [popoverWidthConstraint] (PopoverConstraint?, optional): width strategy
-  /// - [popoverAnchorAlignment] (AlignmentDirectional?, optional): anchor point
-  /// - [popoverAlignment] (AlignmentDirectional?, optional): popover align point
+  /// - [overlayConfiguration] (OverlayConfiguration?, optional): overrides the popover presentation
+  /// - [adaptiveOverlay] (bool?, optional): whether `adaptiveConversion` runs for this overlay
   /// - [mode] (AutoCompleteMode?, optional): text replacement strategy
   /// - [completer] (AutoCompleteCompleter, default: identity): suggestion processor
   ///
@@ -214,11 +204,11 @@ class AutoComplete extends StatefulWidget {
     required this.suggestions,
     required this.child,
     this.popoverConstraints,
-    this.popoverWidthConstraint,
-    this.popoverAnchorAlignment,
-    this.popoverAlignment,
+    this.overlayConfiguration,
+    this.adaptiveOverlay,
     this.mode,
     this.completer = _defaultCompleter,
+    this.theme,
   });
 
   @override
@@ -310,7 +300,8 @@ class _AutoCompleteState extends State<AutoComplete> {
   bool _suppressReopen = false;
 
   AutoCompleteMode get _mode {
-    final compTheme = ComponentTheme.maybeOf<AutoCompleteTheme>(context);
+    final compTheme =
+        widget.theme ?? ComponentTheme.maybeOf<AutoCompleteTheme>(context);
     return styleValue(
       widgetValue: widget.mode,
       themeValue: compTheme?.mode,
@@ -353,66 +344,68 @@ class _AutoCompleteState extends State<AutoComplete> {
     if (_popoverController.hasOpenOverlay || !allowOpen) {
       return;
     }
-    final compTheme = ComponentTheme.maybeOf<AutoCompleteTheme>(context);
+    final compTheme =
+        widget.theme ?? ComponentTheme.maybeOf<AutoCompleteTheme>(context);
     _selectedIndex.value = -1;
+    final overlayConfiguration =
+        widget.overlayConfiguration ??
+        compTheme?.overlayConfiguration ??
+        const PopoverConfiguration(
+          widthConstraint: PopoverConstraint.anchorFixedSize,
+          anchorAlignment: AlignmentDirectional.bottomStart,
+          alignment: AlignmentDirectional.topStart,
+        );
+    final adaptiveOverlay = styleValue(
+      widgetValue: widget.adaptiveOverlay,
+      themeValue: compTheme?.adaptiveOverlay,
+      defaultValue: false,
+    );
     _popoverController.show(
-        context,
-        PopoverConfiguration(
-          handler: const PopoverOverlayHandler(),
-          builder: (context) {
-            final theme = Theme.of(context);
-            final densityGap = theme.density.baseGap * theme.scaling;
-            final compTheme =
-                ComponentTheme.maybeOf<AutoCompleteTheme>(context);
-            final popoverConstraints = styleValue<BoxConstraints>(
-              widgetValue: widget.popoverConstraints,
-              themeValue: compTheme?.popoverConstraints,
-              defaultValue: BoxConstraints(
-                maxHeight: 300 * theme.scaling,
+      context,
+      overlayConfiguration,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final densityGap = theme.density.baseGap * theme.scaling;
+        final compTheme =
+            widget.theme ?? ComponentTheme.maybeOf<AutoCompleteTheme>(context);
+        final popoverConstraints = styleValue<BoxConstraints>(
+          widgetValue: widget.popoverConstraints,
+          themeValue: compTheme?.popoverConstraints,
+          defaultValue: BoxConstraints(maxHeight: 300 * theme.scaling),
+        );
+        return TextFieldTapRegion(
+          child: ConstrainedBox(
+            constraints: popoverConstraints,
+            child: SurfaceCard(
+              theme: CardTheme(padding: EdgeInsets.all(densityGap * 0.5)),
+              child: AnimatedBuilder(
+                animation: Listenable.merge([_suggestions, _selectedIndex]),
+                builder: (context, child) {
+                  return ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _suggestions.value.length,
+                    itemBuilder: (context, index) {
+                      final suggestion = _suggestions.value[index];
+                      return _AutoCompleteItem(
+                        suggestion: suggestion,
+                        selected: index == _selectedIndex.value,
+                        onSelected: () {
+                          _selectedIndex.value = index;
+                          _handleProceed();
+                        },
+                      );
+                    },
+                  );
+                },
               ),
-            );
-            return TextFieldTapRegion(
-              child: ConstrainedBox(
-                constraints: popoverConstraints,
-                child: SurfaceCard(
-                  padding: EdgeInsets.all(densityGap * 0.5),
-                  child: AnimatedBuilder(
-                      animation:
-                          Listenable.merge([_suggestions, _selectedIndex]),
-                      builder: (context, child) {
-                        return ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: _suggestions.value.length,
-                            itemBuilder: (context, index) {
-                              final suggestion = _suggestions.value[index];
-                              return _AutoCompleteItem(
-                                suggestion: suggestion,
-                                selected: index == _selectedIndex.value,
-                                onSelected: () {
-                                  _selectedIndex.value = index;
-                                  _handleProceed();
-                                },
-                              );
-                            });
-                      }),
-                ),
-              ),
-            );
-          },
-          widthConstraint: styleValue(
-              widgetValue: widget.popoverWidthConstraint,
-              themeValue: compTheme?.popoverWidthConstraint,
-              defaultValue: PopoverConstraint.anchorFixedSize),
-          anchorAlignment: styleValue(
-              widgetValue: widget.popoverAnchorAlignment,
-              themeValue: compTheme?.popoverAnchorAlignment,
-              defaultValue: AlignmentDirectional.bottomStart),
-          alignment: styleValue(
-              widgetValue: widget.popoverAlignment,
-              themeValue: compTheme?.popoverAlignment,
-              defaultValue: AlignmentDirectional.topStart),
-        ),
-      );
+            ),
+          ),
+        );
+      },
+      // AutoComplete's suggestion popup defaults to always being a real
+      // anchored popover, never a bottom drawer, on every platform.
+      adaptive: adaptiveOverlay,
+    );
   }
 
   void _handleProceed() {
@@ -426,12 +419,8 @@ class _AutoCompleteState extends State<AutoComplete> {
     _suppressReopen = true;
     _popoverController.close();
     var suggestion = _suggestions.value[selectedIndex];
-    suggestion = widget.completer(
-      suggestion,
-    );
-    invokeActionOnFocusedWidget(
-      AutoCompleteIntent(suggestion, _mode),
-    );
+    suggestion = widget.completer(suggestion);
+    invokeActionOnFocusedWidget(AutoCompleteIntent(suggestion, _mode));
   }
 
   @override
@@ -462,53 +451,54 @@ class _AutoCompleteState extends State<AutoComplete> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-        listenable: _selectedIndex,
-        builder: (context, child) {
-          return FocusableActionDetector(
-            onFocusChange: _onFocusChanged,
-            shortcuts: _popoverController.hasOpenOverlay
-                ? {
-                    LogicalKeySet(LogicalKeyboardKey.arrowDown):
-                        const NavigateSuggestionIntent(1),
-                    LogicalKeySet(LogicalKeyboardKey.arrowUp):
-                        const NavigateSuggestionIntent(-1),
-                    if (widget.suggestions.isNotEmpty &&
-                        _selectedIndex.value != -1)
-                      LogicalKeySet(LogicalKeyboardKey.tab):
-                          const AcceptSuggestionIntent(),
-                  }
-                : null,
-            actions: _popoverController.hasOpenOverlay
-                ? {
-                    NavigateSuggestionIntent:
-                        CallbackAction<NavigateSuggestionIntent>(
-                      onInvoke: (intent) {
-                        final direction = intent.direction;
-                        final selectedIndex = _selectedIndex.value;
-                        final suggestions = _suggestions.value;
-                        if (suggestions.isEmpty) {
+      listenable: _selectedIndex,
+      builder: (context, child) {
+        return FocusableActionDetector(
+          onFocusChange: _onFocusChanged,
+          shortcuts: _popoverController.hasOpenOverlay
+              ? {
+                  LogicalKeySet(LogicalKeyboardKey.arrowDown):
+                      const NavigateSuggestionIntent(1),
+                  LogicalKeySet(LogicalKeyboardKey.arrowUp):
+                      const NavigateSuggestionIntent(-1),
+                  if (widget.suggestions.isNotEmpty &&
+                      _selectedIndex.value != -1)
+                    LogicalKeySet(LogicalKeyboardKey.tab):
+                        const AcceptSuggestionIntent(),
+                }
+              : null,
+          actions: _popoverController.hasOpenOverlay
+              ? {
+                  NavigateSuggestionIntent:
+                      CallbackAction<NavigateSuggestionIntent>(
+                        onInvoke: (intent) {
+                          final direction = intent.direction;
+                          final selectedIndex = _selectedIndex.value;
+                          final suggestions = _suggestions.value;
+                          if (suggestions.isEmpty) {
+                            return;
+                          }
+                          final newSelectedIndex =
+                              (selectedIndex + direction) % suggestions.length;
+                          _selectedIndex.value = newSelectedIndex < 0
+                              ? suggestions.length - 1
+                              : newSelectedIndex;
                           return;
-                        }
-                        final newSelectedIndex =
-                            (selectedIndex + direction) % suggestions.length;
-                        _selectedIndex.value = newSelectedIndex < 0
-                            ? suggestions.length - 1
-                            : newSelectedIndex;
-                        return;
-                      },
-                    ),
-                    AcceptSuggestionIntent:
-                        CallbackAction<AcceptSuggestionIntent>(
-                      onInvoke: (intent) {
-                        _handleProceed();
-                        return;
-                      },
-                    ),
-                  }
-                : null,
-            child: widget.child,
-          );
-        });
+                        },
+                      ),
+                  AcceptSuggestionIntent:
+                      CallbackAction<AcceptSuggestionIntent>(
+                        onInvoke: (intent) {
+                          _handleProceed();
+                          return;
+                        },
+                      ),
+                }
+              : null,
+          child: widget.child,
+        );
+      },
+    );
   }
 }
 

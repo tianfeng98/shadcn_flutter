@@ -1,4 +1,5 @@
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
+import 'package:gap/gap.dart';
 
 class SheetExample1 extends StatefulWidget {
   const SheetExample1({super.key});
@@ -14,23 +15,22 @@ class _SheetExample1State extends State<SheetExample1> {
   void saveProfile() {
     showOverlay(
       context,
-      DialogConfiguration(
-        builder: (context) {
-          return AlertDialog(
-            title: const Text('Profile updated'),
-            // For demo, show raw form values.
-            content: Text('Content: ${controller.values}'),
-            actions: [
-              PrimaryButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                child: const Text('Close'),
-              ),
-            ],
-          );
-        },
-      ),
+      DialogConfiguration(),
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Profile updated'),
+          // For demo, show raw form values.
+          content: Text('Content: ${controller.values}'),
+          actions: [
+            PrimaryButton(
+              onPressed: () {
+                Navigator.pop(context);
+              },
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -47,12 +47,10 @@ class _SheetExample1State extends State<SheetExample1> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: const Text('Edit profile').large().medium(),
-                ),
+                Expanded(child: const Text('Edit profile').large().medium()),
                 TextButton(
                   density: ButtonDensity.icon,
-                  child: const Icon(Icons.close),
+                  child: const Icon(LucideIcons.x),
                   onPressed: () {
                     // Close the sheet without saving.
                     closeSheet(context);
@@ -62,8 +60,8 @@ class _SheetExample1State extends State<SheetExample1> {
             ),
             const Gap(8),
             const Text(
-                    'Make changes to your profile here. Click save when you\'re done.')
-                .muted(),
+              'Make changes to your profile here. Click save when you\'re done.',
+            ).muted(),
             const Gap(16),
             FormTableLayout(
               rows: [
@@ -101,17 +99,13 @@ class _SheetExample1State extends State<SheetExample1> {
                         : () {
                             // Attempt to submit the form; close the sheet when successful
                             // and show a confirmation dialog.
-                            context.submitForm().then(
-                              (value) {
-                                if (value.errors.isEmpty) {
-                                  closeSheet(context).then(
-                                    (value) {
-                                      saveProfile();
-                                    },
-                                  );
-                                }
-                              },
-                            );
+                            context.submitForm().then((value) {
+                              if (value.errors.isEmpty) {
+                                closeSheet(context).then((value) {
+                                  saveProfile();
+                                });
+                              }
+                            });
                           },
                     child: const Text('Save changes'),
                   );
@@ -134,13 +128,13 @@ class _SheetExample1State extends State<SheetExample1> {
             context,
             SheetConfiguration(
               anchor: LinkedAnchor(#openSheetButton),
-              builder: (context) {
-                // Build the sheet content; keep it small and focused on the form.
-                return buildSheet(context);
-              },
               // Slide in from the end (right on LTR).
               position: OverlayPosition.end,
             ),
+            builder: (context) {
+              // Build the sheet content; keep it small and focused on the form.
+              return buildSheet(context);
+            },
           );
         },
         child: const Text('Open Sheet'),
