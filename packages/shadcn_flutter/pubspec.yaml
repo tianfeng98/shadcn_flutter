@@ -1,6 +1,6 @@
 name: tf_shadcn_flutter
 description: "Beautifully designed components from Shadcn/UI is now available for Flutter"
-version: 0.0.55
+version: 0.0.55+1
 homepage: "https://github.com/tianfeng98/shadcn_flutter"
 documentation: "https://sunarya-thito.github.io/shadcn_flutter/"
 repository: "https://github.com/tianfeng98/shadcn_flutter"

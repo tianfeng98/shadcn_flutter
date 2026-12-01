@@ -142,19 +142,39 @@ class DropdownMenuTheme extends ComponentThemeData {
   /// Surface blur for the popup container.
   final double? surfaceBlur;
 
+  /// Minimum menu width (before theme scaling).
+  ///
+  /// Defaults to 112 when unset. Set to 0 to let the menu shrink to its
+  /// content, matching Ant Design's shrink-to-fit behavior.
+  final double? minWidth;
+
+  /// Maximum menu width (before theme scaling).
+  ///
+  /// Defaults to 280 when unset. Longer labels ellipsize on a single line.
+  final double? maxWidth;
+
   /// Creates a [DropdownMenuTheme].
-  const DropdownMenuTheme({this.surfaceOpacity, this.surfaceBlur});
+  const DropdownMenuTheme({
+    this.surfaceOpacity,
+    this.surfaceBlur,
+    this.minWidth,
+    this.maxWidth,
+  });
 
   /// Returns a copy of this theme with the given fields replaced.
   DropdownMenuTheme copyWith({
     ValueGetter<double?>? surfaceOpacity,
     ValueGetter<double?>? surfaceBlur,
+    ValueGetter<double?>? minWidth,
+    ValueGetter<double?>? maxWidth,
   }) {
     return DropdownMenuTheme(
       surfaceOpacity: surfaceOpacity == null
           ? this.surfaceOpacity
           : surfaceOpacity(),
       surfaceBlur: surfaceBlur == null ? this.surfaceBlur : surfaceBlur(),
+      minWidth: minWidth == null ? this.minWidth : minWidth(),
+      maxWidth: maxWidth == null ? this.maxWidth : maxWidth(),
     );
   }
 
@@ -163,11 +183,14 @@ class DropdownMenuTheme extends ComponentThemeData {
     if (identical(this, other)) return true;
     return other is DropdownMenuTheme &&
         other.surfaceOpacity == surfaceOpacity &&
-        other.surfaceBlur == surfaceBlur;
+        other.surfaceBlur == surfaceBlur &&
+        other.minWidth == minWidth &&
+        other.maxWidth == maxWidth;
   }
 
   @override
-  int get hashCode => Object.hash(surfaceOpacity, surfaceBlur);
+  int get hashCode =>
+      Object.hash(surfaceOpacity, surfaceBlur, minWidth, maxWidth);
 }
 
 /// A dropdown menu widget that displays a list of menu items in a popup.
@@ -178,7 +201,8 @@ class DropdownMenuTheme extends ComponentThemeData {
 ///
 /// Features:
 /// - **Vertical Layout**: Displays menu items in a column
-/// - **Auto-sizing**: Minimum width constraint of 192px
+/// - **Auto-sizing**: Content-driven width between `minWidth` (default 112)
+///   and `maxWidth` (default 280), with single-line ellipsis for long labels
 /// - **Surface Effects**: Configurable backdrop blur and opacity
 /// - **Nested Menus**: Supports sub-menus with proper offset
 /// - **Sheet Adaptation**: Adjusts padding for sheet overlay contexts
@@ -226,6 +250,18 @@ class DropdownMenu extends StatefulWidget
   /// If `null`, uses theme default.
   final double? surfaceBlur;
 
+  /// Minimum menu width, before theme scaling.
+  ///
+  /// If `null`, uses [DropdownMenuTheme.minWidth] or 112. Pass `0` to let the
+  /// menu shrink to its content.
+  final double? minWidth;
+
+  /// Maximum menu width, before theme scaling.
+  ///
+  /// If `null`, uses [DropdownMenuTheme.maxWidth] or 280. Labels wider than
+  /// this ellipsize on a single line.
+  final double? maxWidth;
+
   /// Menu items to display in the dropdown.
   ///
   /// Each item should be a [MenuItem] or similar menu component.
@@ -241,10 +277,14 @@ class DropdownMenu extends StatefulWidget
   /// - [children]: Menu items to display (required)
   /// - [surfaceOpacity]: Backdrop blur opacity
   /// - [surfaceBlur]: Amount of surface blur
+  /// - [minWidth]: Minimum menu width (default 112)
+  /// - [maxWidth]: Maximum menu width (default 280)
   const DropdownMenu({
     super.key,
     this.surfaceOpacity,
     this.surfaceBlur,
+    this.minWidth,
+    this.maxWidth,
     required this.children,
     this.theme,
   });
@@ -264,30 +304,52 @@ class _DropdownMenuState extends State<DropdownMenu> {
         OverlayConfiguration.maybeOf(context) is SheetConfiguration;
     final compTheme =
         widget.theme ?? ComponentTheme.maybeOf<DropdownMenuTheme>(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 192),
-      child: MenuGroup(
-        regionGroupId: Data.maybeOf<DropdownMenuData>(context)?.key,
-        subMenuOffset: Offset(densityGap, -densityGap * 0.5),
-        itemPadding: isSheetOverlay
-            ? EdgeInsets.symmetric(horizontal: densityContentPadding * 0.5)
-            : EdgeInsets.zero,
-        onDismissed: () {
-          closeOverlay(context);
-        },
-        direction: Axis.vertical,
-        builder: (context, children) {
-          return MenuPopup(
-            // does not need to check for theme.surfaceOpacity and theme.surfaceBlur
-            // MenuPopup already has default values for these properties
-            surfaceOpacity: widget.surfaceOpacity ?? compTheme?.surfaceOpacity,
-            theme: MenuPopupTheme(
-              surfaceBlur: widget.surfaceBlur ?? compTheme?.surfaceBlur,
-            ),
-            children: children,
-          );
-        },
-        children: widget.children,
+    final minWidth =
+        styleValue(
+          widgetValue: widget.minWidth,
+          themeValue: compTheme?.minWidth,
+          defaultValue: 112.0,
+        ) *
+        theme.scaling;
+    final resolvedMaxWidth =
+        styleValue(
+          widgetValue: widget.maxWidth,
+          themeValue: compTheme?.maxWidth,
+          defaultValue: 280.0,
+        ) *
+        theme.scaling;
+    final maxWidth = resolvedMaxWidth < minWidth ? minWidth : resolvedMaxWidth;
+    return DefaultTextStyle.merge(
+      // Single-line labels with ellipsis, matching Ant Design's dropdown.
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      softWrap: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: minWidth, maxWidth: maxWidth),
+        child: MenuGroup(
+          regionGroupId: Data.maybeOf<DropdownMenuData>(context)?.key,
+          subMenuOffset: Offset(densityGap, -densityGap * 0.5),
+          itemPadding: isSheetOverlay
+              ? EdgeInsets.symmetric(horizontal: densityContentPadding * 0.5)
+              : EdgeInsets.zero,
+          onDismissed: () {
+            closeOverlay(context);
+          },
+          direction: Axis.vertical,
+          builder: (context, children) {
+            return MenuPopup(
+              // does not need to check for theme.surfaceOpacity and theme.surfaceBlur
+              // MenuPopup already has default values for these properties
+              surfaceOpacity:
+                  widget.surfaceOpacity ?? compTheme?.surfaceOpacity,
+              theme: MenuPopupTheme(
+                surfaceBlur: widget.surfaceBlur ?? compTheme?.surfaceBlur,
+              ),
+              children: children,
+            );
+          },
+          children: widget.children,
+        ),
       ),
     );
   }

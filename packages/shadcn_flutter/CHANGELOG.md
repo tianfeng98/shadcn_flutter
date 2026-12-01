@@ -1,3 +1,28 @@
+## [0.0.55+1]
+
+Fork build on top of upstream `0.0.55`.
+
+### Added
+
+- `DropdownMenu` now sizes itself to its content between `minWidth` (default
+  112) and `maxWidth` (default 280), both scaled by the theme scaling. Both
+  values can be overridden per widget or through `DropdownMenuTheme`, and
+  `minWidth: 0` restores pure shrink-to-fit sizing. Labels are limited to a
+  single line and ellipsized when they exceed `maxWidth`.
+
+### Fixed
+
+- `TooltipConfiguration`'s fixed (mobile) presentation resolves its theme from
+  the `show()` context instead of the root overlay entry, so a nested
+  `ShadcnApp` whose root overlay sits outside its `Theme` no longer trips
+  `Theme.of`'s assertion.
+
+### Changed
+
+- Synced with upstream `shadcn_flutter` `0.0.55` while keeping the fork's
+  package identity and customizations (Select leading/trailing/indicator
+  slots, progress gradients, TextField input-feature matching).
+
 ## [0.0.55]
 
 ### Breaking
