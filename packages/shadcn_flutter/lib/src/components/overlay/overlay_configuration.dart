@@ -1210,7 +1210,10 @@ class TooltipConfiguration extends OverlayConfiguration {
                     }
                   },
                   builder: (innerContext, animation) {
-                    final theme = Theme.of(innerContext);
+                    // Resolve from the show() context: the root overlay may sit
+                    // outside the app's Theme (e.g. a nested ShadcnApp), so the
+                    // overlay entry context is not guaranteed to have one.
+                    final theme = Theme.of(context);
                     var popoverAnchor = PopoverOverlayWidget(
                       animation: animation,
                       onTapOutside: () {

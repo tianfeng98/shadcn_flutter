@@ -7,14 +7,12 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - docs/**
+    - gen/**
 include: package:flutter_lints/flutter.yaml
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
-analyzer:
-  exclude:
-    - docs/**
-    - gen/**
 
 linter:
   rules:
