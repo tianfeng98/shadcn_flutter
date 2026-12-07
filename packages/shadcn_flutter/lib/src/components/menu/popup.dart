@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../../../shadcn_flutter.dart';
 
 /// A theme for [MenuPopup].
@@ -20,6 +22,19 @@ class MenuPopupTheme extends ComponentThemeData {
   /// The border radius of the popup.
   final BorderRadiusGeometry? borderRadius;
 
+  /// The width of the popup border, in logical pixels.
+  ///
+  /// If `null`, [ModalContainer]'s default (1 * theme scaling) is used.
+  /// A value of `0` collapses the border to a hairline; pair it with a
+  /// [borderColor] equal to [fillColor] when the border should be invisible.
+  final double? borderWidth;
+
+  /// Drop shadows painted behind the popup.
+  ///
+  /// If `null`, no shadow is painted (the same as [ModalContainer]'s default).
+  /// The shadow follows [borderRadius].
+  final List<BoxShadow>? boxShadow;
+
   /// Creates a [MenuPopupTheme].
   const MenuPopupTheme({
     this.surfaceOpacity,
@@ -28,6 +43,8 @@ class MenuPopupTheme extends ComponentThemeData {
     this.fillColor,
     this.borderColor,
     this.borderRadius,
+    this.borderWidth,
+    this.boxShadow,
   });
 
   /// Returns a copy of this theme with the given fields replaced.
@@ -38,6 +55,8 @@ class MenuPopupTheme extends ComponentThemeData {
     ValueGetter<Color?>? fillColor,
     ValueGetter<Color?>? borderColor,
     ValueGetter<BorderRadiusGeometry?>? borderRadius,
+    ValueGetter<double?>? borderWidth,
+    ValueGetter<List<BoxShadow>?>? boxShadow,
   }) {
     return MenuPopupTheme(
       surfaceOpacity: surfaceOpacity == null
@@ -48,6 +67,8 @@ class MenuPopupTheme extends ComponentThemeData {
       fillColor: fillColor == null ? this.fillColor : fillColor(),
       borderColor: borderColor == null ? this.borderColor : borderColor(),
       borderRadius: borderRadius == null ? this.borderRadius : borderRadius(),
+      borderWidth: borderWidth == null ? this.borderWidth : borderWidth(),
+      boxShadow: boxShadow == null ? this.boxShadow : boxShadow(),
     );
   }
 
@@ -60,7 +81,9 @@ class MenuPopupTheme extends ComponentThemeData {
         other.padding == padding &&
         other.fillColor == fillColor &&
         other.borderColor == borderColor &&
-        other.borderRadius == borderRadius;
+        other.borderRadius == borderRadius &&
+        other.borderWidth == borderWidth &&
+        listEquals(other.boxShadow, boxShadow);
   }
 
   @override
@@ -71,6 +94,8 @@ class MenuPopupTheme extends ComponentThemeData {
     fillColor,
     borderColor,
     borderRadius,
+    borderWidth,
+    boxShadow == null ? null : Object.hashAll(boxShadow!),
   );
 }
 
@@ -227,6 +252,14 @@ class MenuPopup extends StatelessWidget implements Styleable<MenuPopupTheme> {
         widgetValue: borderColor,
         themeValue: compTheme?.borderColor,
         defaultValue: theme.colorScheme.border,
+      ),
+      borderWidth: styleValue<double?>(
+        themeValue: compTheme?.borderWidth,
+        defaultValue: null,
+      ),
+      boxShadow: styleValue<List<BoxShadow>?>(
+        themeValue: compTheme?.boxShadow,
+        defaultValue: null,
       ),
       surfaceBlur: styleValue(
         widgetValue: surfaceBlur,

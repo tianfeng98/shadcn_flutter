@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:tf_shadcn_flutter/shadcn_flutter.dart';
 
 /// Shows a dropdown menu overlay at a specified position or anchored to a widget.
@@ -153,12 +154,38 @@ class DropdownMenuTheme extends ComponentThemeData {
   /// Defaults to 280 when unset. Longer labels ellipsize on a single line.
   final double? maxWidth;
 
+  /// Background color of the popup container.
+  ///
+  /// If `null`, uses [MenuPopup]'s default (the popover color).
+  final Color? fillColor;
+
+  /// Border color of the popup container.
+  ///
+  /// If `null`, uses [MenuPopup]'s default (the border color).
+  final Color? borderColor;
+
+  /// Border width of the popup container, in logical pixels.
+  ///
+  /// If `null`, uses [MenuPopup]'s default (1 * theme scaling).
+  /// A value of `0` collapses the border to a hairline; pair it with a
+  /// [borderColor] equal to [fillColor] when the border should be invisible.
+  final double? borderWidth;
+
+  /// Drop shadows painted behind the popup container.
+  ///
+  /// If `null`, no shadow is painted.
+  final List<BoxShadow>? boxShadow;
+
   /// Creates a [DropdownMenuTheme].
   const DropdownMenuTheme({
     this.surfaceOpacity,
     this.surfaceBlur,
     this.minWidth,
     this.maxWidth,
+    this.fillColor,
+    this.borderColor,
+    this.borderWidth,
+    this.boxShadow,
   });
 
   /// Returns a copy of this theme with the given fields replaced.
@@ -167,6 +194,10 @@ class DropdownMenuTheme extends ComponentThemeData {
     ValueGetter<double?>? surfaceBlur,
     ValueGetter<double?>? minWidth,
     ValueGetter<double?>? maxWidth,
+    ValueGetter<Color?>? fillColor,
+    ValueGetter<Color?>? borderColor,
+    ValueGetter<double?>? borderWidth,
+    ValueGetter<List<BoxShadow>?>? boxShadow,
   }) {
     return DropdownMenuTheme(
       surfaceOpacity: surfaceOpacity == null
@@ -175,6 +206,10 @@ class DropdownMenuTheme extends ComponentThemeData {
       surfaceBlur: surfaceBlur == null ? this.surfaceBlur : surfaceBlur(),
       minWidth: minWidth == null ? this.minWidth : minWidth(),
       maxWidth: maxWidth == null ? this.maxWidth : maxWidth(),
+      fillColor: fillColor == null ? this.fillColor : fillColor(),
+      borderColor: borderColor == null ? this.borderColor : borderColor(),
+      borderWidth: borderWidth == null ? this.borderWidth : borderWidth(),
+      boxShadow: boxShadow == null ? this.boxShadow : boxShadow(),
     );
   }
 
@@ -185,12 +220,24 @@ class DropdownMenuTheme extends ComponentThemeData {
         other.surfaceOpacity == surfaceOpacity &&
         other.surfaceBlur == surfaceBlur &&
         other.minWidth == minWidth &&
-        other.maxWidth == maxWidth;
+        other.maxWidth == maxWidth &&
+        other.fillColor == fillColor &&
+        other.borderColor == borderColor &&
+        other.borderWidth == borderWidth &&
+        listEquals(other.boxShadow, boxShadow);
   }
 
   @override
-  int get hashCode =>
-      Object.hash(surfaceOpacity, surfaceBlur, minWidth, maxWidth);
+  int get hashCode => Object.hash(
+    surfaceOpacity,
+    surfaceBlur,
+    minWidth,
+    maxWidth,
+    fillColor,
+    borderColor,
+    borderWidth,
+    boxShadow == null ? null : Object.hashAll(boxShadow!),
+  );
 }
 
 /// A dropdown menu widget that displays a list of menu items in a popup.
@@ -262,6 +309,30 @@ class DropdownMenu extends StatefulWidget
   /// this ellipsize on a single line.
   final double? maxWidth;
 
+  /// Background color of the popup container.
+  ///
+  /// If `null`, uses [DropdownMenuTheme.fillColor] or [MenuPopup]'s default
+  /// (the popover color).
+  final Color? fillColor;
+
+  /// Border color of the popup container.
+  ///
+  /// If `null`, uses [DropdownMenuTheme.borderColor] or [MenuPopup]'s default
+  /// (the border color).
+  final Color? borderColor;
+
+  /// Border width of the popup container, in logical pixels.
+  ///
+  /// If `null`, uses [DropdownMenuTheme.borderWidth] or [MenuPopup]'s default
+  /// (1 * theme scaling). A value of `0` collapses the border to a hairline;
+  /// pair it with a [borderColor] equal to [fillColor] to hide it.
+  final double? borderWidth;
+
+  /// Drop shadows painted behind the popup container.
+  ///
+  /// If `null`, uses [DropdownMenuTheme.boxShadow] or no shadow.
+  final List<BoxShadow>? boxShadow;
+
   /// Menu items to display in the dropdown.
   ///
   /// Each item should be a [MenuItem] or similar menu component.
@@ -279,12 +350,21 @@ class DropdownMenu extends StatefulWidget
   /// - [surfaceBlur]: Amount of surface blur
   /// - [minWidth]: Minimum menu width (default 112)
   /// - [maxWidth]: Maximum menu width (default 280)
+  /// - [fillColor]: Popup background color
+  /// - [borderColor]: Popup border color
+  /// - [borderWidth]: Popup border width in logical pixels (0 collapses it
+  ///   to a hairline; use the fill color to hide it)
+  /// - [boxShadow]: Drop shadows painted behind the popup
   const DropdownMenu({
     super.key,
     this.surfaceOpacity,
     this.surfaceBlur,
     this.minWidth,
     this.maxWidth,
+    this.fillColor,
+    this.borderColor,
+    this.borderWidth,
+    this.boxShadow,
     required this.children,
     this.theme,
   });
@@ -344,6 +424,10 @@ class _DropdownMenuState extends State<DropdownMenu> {
                   widget.surfaceOpacity ?? compTheme?.surfaceOpacity,
               theme: MenuPopupTheme(
                 surfaceBlur: widget.surfaceBlur ?? compTheme?.surfaceBlur,
+                fillColor: widget.fillColor ?? compTheme?.fillColor,
+                borderColor: widget.borderColor ?? compTheme?.borderColor,
+                borderWidth: widget.borderWidth ?? compTheme?.borderWidth,
+                boxShadow: widget.boxShadow ?? compTheme?.boxShadow,
               ),
               children: children,
             );

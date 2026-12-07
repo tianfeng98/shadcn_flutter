@@ -16,6 +16,10 @@ Widget _menu({
   required Widget child,
   double? minWidth,
   double? maxWidth,
+  Color? fillColor,
+  Color? borderColor,
+  double? borderWidth,
+  List<BoxShadow>? boxShadow,
   DropdownMenuTheme? theme,
 }) {
   return SimpleApp(
@@ -23,11 +27,30 @@ Widget _menu({
       child: DropdownMenu(
         minWidth: minWidth,
         maxWidth: maxWidth,
+        fillColor: fillColor,
+        borderColor: borderColor,
+        borderWidth: borderWidth,
+        boxShadow: boxShadow,
         theme: theme,
         children: [MenuButton(child: child)],
       ),
     ),
   );
+}
+
+/// Returns the popup container decoration that actually paints the border
+/// and shadow (the outermost `AnimatedContainer` touched by `OutlinedContainer`).
+BoxDecoration _menuDecoration(WidgetTester tester) {
+  return tester
+      .widgetList<AnimatedContainer>(
+        find.descendant(
+          of: find.byType(MenuPopup),
+          matching: find.byType(AnimatedContainer),
+        ),
+      )
+      .map((container) => container.decoration)
+      .whereType<BoxDecoration>()
+      .firstWhere((decoration) => decoration.border != null);
 }
 
 void main() {
@@ -101,6 +124,65 @@ void main() {
         tester.getSize(find.byType(DropdownMenu)).width,
         160 * _scaling(tester),
       );
+    });
+  });
+
+  group('DropdownMenu appearance', () {
+    const fill = Color(0xFF102030);
+    const border = Color(0xFF405060);
+    const shadows = [
+      BoxShadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 2)),
+    ];
+
+    testWidgets('applies widget fill, border and shadow to the popup', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _menu(
+          child: const Text('TXT'),
+          fillColor: fill,
+          borderColor: border,
+          borderWidth: 0,
+          boxShadow: shadows,
+        ),
+      );
+
+      final decoration = _menuDecoration(tester);
+      expect(decoration.color, fill);
+      expect(decoration.border!.top.color, border);
+      // A zero width collapses the border to a hairline of the given color.
+      expect(decoration.border!.top.width, 0);
+      expect(decoration.boxShadow, shadows);
+    });
+
+    testWidgets('theme values apply when widget values are null', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _menu(
+          child: const Text('TXT'),
+          theme: const DropdownMenuTheme(
+            fillColor: fill,
+            borderColor: border,
+            borderWidth: 2,
+            boxShadow: shadows,
+          ),
+        ),
+      );
+
+      final decoration = _menuDecoration(tester);
+      expect(decoration.color, fill);
+      expect(decoration.border!.top.color, border);
+      expect(decoration.border!.top.width, 2);
+      expect(decoration.boxShadow, shadows);
+    });
+
+    testWidgets('defaults keep the theme border and no shadow', (tester) async {
+      await tester.pumpWidget(_menu(child: const Text('TXT')));
+
+      final decoration = _menuDecoration(tester);
+      expect(decoration.border!.top.width, greaterThan(0));
+      expect(decoration.boxShadow, isEmpty);
     });
   });
 }

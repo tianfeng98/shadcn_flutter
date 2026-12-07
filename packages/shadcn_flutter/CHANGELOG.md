@@ -1,3 +1,15 @@
+## Unreleased
+
+### Added
+
+- Popup styling knobs for dropdown menus, so callers can build borderless
+  elevated menus without replacing `DropdownMenu` or working around the
+  popup's theme resolution:
+  - `MenuPopupTheme` gains `borderWidth` and `boxShadow`.
+  - `DropdownMenuTheme` and `DropdownMenu` gain `fillColor`, `borderColor`,
+    `borderWidth` and `boxShadow`. Widget values take precedence over theme
+    values, and theme values over the `MenuPopup` defaults.
+
 ## [0.0.55+1]
 
 Fork build on top of upstream `0.0.55`.
