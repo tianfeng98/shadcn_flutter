@@ -609,6 +609,12 @@ class _FocusedToFrontState extends State<_FocusedToFront> {
       paintOrder: hasFocus ? 1 : null,
       child: Focus(
         skipTraversal: widget.skipFocusTraversal,
+        // skipTraversal only removes this node from the traversal order; the
+        // inner button's own focus node (e.g. Clickable inside the clear or
+        // password-toggle feature) would still be a Tab stop. Exclude the
+        // whole feature subtree so an auxiliary control never becomes an
+        // extra stop between consecutive inputs.
+        descendantsAreTraversable: !widget.skipFocusTraversal,
         onFocusChange: (value) {
           setState(() {
             hasFocus = value;

@@ -1338,6 +1338,24 @@ class SelectState<T> extends State<Select<T>>
     return selectionPredicate(widget.value, value);
   }
 
+  /// Continues Tab / Shift+Tab traversal after the popup has closed.
+  ///
+  /// Web combobox semantics move focus out of the listbox instead of cycling
+  /// through its options. Using the trigger's own focus node as the starting
+  /// point keeps this reliable even when the closing overlay temporarily owns
+  /// the primary focus.
+  void _handleTraverseFocus(bool forward) {
+    _focusNode.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (forward) {
+        _focusNode.nextFocus();
+      } else {
+        _focusNode.previousFocus();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1410,6 +1428,7 @@ class SelectState<T> extends State<Select<T>>
                                       onChanged: _onChanged,
                                       hasSelection: widget.value != null,
                                       expandIcon: widget.expandIcon,
+                                      onTraverseFocus: _handleTraverseFocus,
                                     ),
                                     child: Builder(
                                       key: popupKey,
@@ -1788,6 +1807,14 @@ class SelectData {
   /// The expand icon for the select
   final Widget? expandIcon;
 
+  /// Continues focus traversal after the popup has closed.
+  ///
+  /// Invoked by [SelectPopup] when Tab / Shift+Tab closes the listbox. The
+  /// select trigger implements this so traversal starts from its own focus
+  /// node instead of relying on the transient primary focus inside the
+  /// closing overlay.
+  final void Function(bool forward)? onTraverseFocus;
+
   /// Creates select data.
   const SelectData({
     required this.autoClose,
@@ -1796,6 +1823,7 @@ class SelectData {
     required this.hasSelection,
     required this.enabled,
     this.expandIcon,
+    this.onTraverseFocus,
   });
 
   @override
@@ -1807,7 +1835,8 @@ class SelectData {
         other.hasSelection == hasSelection &&
         other.autoClose == autoClose &&
         other.enabled == enabled &&
-        other.expandIcon == expandIcon;
+        other.expandIcon == expandIcon &&
+        other.onTraverseFocus == onTraverseFocus;
   }
 
   @override
@@ -1818,6 +1847,7 @@ class SelectData {
     hasSelection,
     enabled,
     expandIcon,
+    onTraverseFocus,
   );
 }
 
@@ -1829,6 +1859,23 @@ typedef SelectItemsBuilder<T> = FutureOr<SelectItemDelegate> Function(
   BuildContext context,
   String? searchQuery,
 );
+
+/// Intent to close the select popup and continue focus traversal.
+///
+/// Web combobox semantics: Tab / Shift+Tab inside the listbox should close
+/// the popup and move focus to the next / previous focusable widget, instead
+/// of cycling through the options. Arrow keys remain responsible for moving
+/// between options.
+class CloseSelectAndTraverseFocusIntent extends Intent {
+  /// Creates an intent that closes the popup and traverses focus.
+  ///
+  /// [forward] is true for Tab (next widget) and false for Shift+Tab
+  /// (previous widget).
+  const CloseSelectAndTraverseFocusIntent({required this.forward});
+
+  /// Whether focus should move forward (Tab) or backward (Shift+Tab).
+  final bool forward;
+}
 
 /// A popup widget for displaying selectable items in a dropdown.
 ///
@@ -1994,16 +2041,38 @@ class _SelectPopupState<T> extends State<SelectPopup<T>>
   late ScrollController _scrollController;
   SelectData? _selectData;
 
+  /// Focus node for the popup itself when there is no search field.
+  ///
+  /// Keyboard openings (Enter/Space on the trigger) can leave the surrounding
+  /// modal FocusScope as the primary focus, which makes the popup's own
+  /// Shortcuts unreachable (Tab/arrow keys would not be handled). Requesting
+  /// focus explicitly on the first frame keeps the popup inside the focus
+  /// chain, matching the pointer-opened path.
+  late final FocusNode _popupFocusNode;
+
   @override
   void initState() {
     super.initState();
     _searchController = widget.searchController ?? TextEditingController();
     _scrollController = widget.scrollController ?? ScrollController();
+    _popupFocusNode = FocusNode(debugLabel: 'SelectPopup');
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
       // because the controller did not get notified when a scroll position is attached
       if (!mounted) return;
       setState(() {});
+      // Re-claim focus after the overlay is mounted. Without this, a
+      // keyboard-opened popup can leave focus on the modal scope and the
+      // popup shortcuts (Tab/Escape/arrow keys) never run.
+      if (!widget.enableSearch) {
+        _popupFocusNode.requestFocus();
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    _popupFocusNode.dispose();
+    super.dispose();
   }
 
   @override
@@ -2076,12 +2145,44 @@ class _SelectPopupState<T> extends State<SelectPopup<T>>
                 return null;
               },
             ),
+            CloseSelectAndTraverseFocusIntent:
+                CallbackAction<CloseSelectAndTraverseFocusIntent>(
+                  onInvoke: (intent) {
+                    // Close the popup first, then traverse. `closeOverlay`
+                    // completes after the close animation, i.e. after the
+                    // trigger's show(...).then(...) has restored focus to the
+                    // trigger, so nextFocus()/previousFocus() continue from the
+                    // trigger instead of a detached popup node.
+                    closeOverlay(context).then((_) {
+                      // Prefer the trigger-provided traversal: it starts
+                      // explicitly from the trigger's focus node, which is
+                      // more reliable than the transient primary focus of a
+                      // closing overlay.
+                      final traverse = _selectData?.onTraverseFocus;
+                      if (traverse != null) {
+                        traverse(intent.forward);
+                        return;
+                      }
+                      final focus = FocusManager.instance.primaryFocus;
+                      if (focus == null) {
+                        return;
+                      }
+                      if (intent.forward) {
+                        focus.nextFocus();
+                      } else {
+                        focus.previousFocus();
+                      }
+                    });
+                    return null;
+                  },
+                ),
           },
           child: Shortcuts(
             shortcuts: {
-              LogicalKeySet(LogicalKeyboardKey.tab): const NextItemIntent(),
+              LogicalKeySet(LogicalKeyboardKey.tab):
+                  const CloseSelectAndTraverseFocusIntent(forward: true),
               LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.tab):
-                  const PreviousItemIntent(),
+                  const CloseSelectAndTraverseFocusIntent(forward: false),
               LogicalKeySet(LogicalKeyboardKey.escape): const CloseMenuIntent(),
               LogicalKeySet(LogicalKeyboardKey.enter): const ActivateIntent(),
               LogicalKeySet(LogicalKeyboardKey.numpadEnter):
@@ -2092,6 +2193,7 @@ class _SelectPopupState<T> extends State<SelectPopup<T>>
                   const PreviousItemIntent(),
             },
             child: Focus(
+              focusNode: _popupFocusNode,
               autofocus: !widget.enableSearch, // autofocus on TextField when search enabled instead
               child: Data<SelectPopupHandle>.inherit(
                 data: this,
