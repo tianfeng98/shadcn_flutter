@@ -505,6 +505,17 @@ class Checkbox extends StatefulWidget implements Styleable<CheckboxTheme> {
   /// of an [onChanged] callback.
   final bool? enabled;
 
+  /// Focus node for keyboard focus management.
+  ///
+  /// When null, the inner [Clickable] creates and owns its own node.
+  final FocusNode? focusNode;
+
+  /// Whether to request focus when first mounted.
+  ///
+  /// Uses Flutter's standard [Focus.autofocus] arbitration: within one
+  /// [FocusScope], only the first autofocus node wins.
+  final bool autofocus;
+
   /// Size of the checkbox square in logical pixels.
   ///
   /// Overrides the theme default. When null, uses [CheckboxTheme.size] or
@@ -589,6 +600,8 @@ class Checkbox extends StatefulWidget implements Styleable<CheckboxTheme> {
     this.trailing,
     this.tristate = false,
     this.enabled,
+    this.focusNode,
+    this.autofocus = false,
     this.size,
     this.gap,
     this.backgroundColor,
@@ -695,6 +708,8 @@ class _CheckboxState extends State<Checkbox>
     );
     return Clickable(
       enabled: widget.onChanged != null,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
       mouseCursor: enabled
           ? const WidgetStatePropertyAll(SystemMouseCursors.click)
           : const WidgetStatePropertyAll(SystemMouseCursors.forbidden),

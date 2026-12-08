@@ -574,6 +574,12 @@ class Clickable extends StatefulWidget {
   /// Focus node for keyboard focus management.
   final FocusNode? focusNode;
 
+  /// Whether to request focus when first mounted.
+  ///
+  /// Uses Flutter's standard [Focus.autofocus] arbitration: within one
+  /// [FocusScope], only the first autofocus node wins.
+  final bool autofocus;
+
   /// How to behave during hit testing.
   final HitTestBehavior behavior;
 
@@ -692,6 +698,7 @@ class Clickable extends StatefulWidget {
     this.iconTheme,
     this.onPressed,
     this.focusNode,
+    this.autofocus = false,
     this.behavior = HitTestBehavior.translucent,
     this.onHover,
     this.onFocus,
@@ -900,6 +907,7 @@ class _ClickableState extends State<Clickable> {
         child: FocusableActionDetector(
           enabled: enabled,
           focusNode: _focusNode,
+          autofocus: widget.autofocus,
           shortcuts: {
             LogicalKeySet(LogicalKeyboardKey.enter): const ActivateIntent(),
             LogicalKeySet(LogicalKeyboardKey.space): const ActivateIntent(),
