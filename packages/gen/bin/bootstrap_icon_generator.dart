@@ -31,7 +31,7 @@ void main() {
   builder += '  BootstrapIcons._();\n\n';
   for (String key in generalizedIcons.keys) {
     builder +=
-        '  static const IconData $key = IconData(${generalizedIcons[key]}, fontFamily: \'$fontFamily\', fontPackage: \'shadcn_flutter\');\n';
+        '  static const IconData $key = IconData(${generalizedIcons[key]}, fontFamily: \'$fontFamily\', fontPackage: \'tf_shadcn_flutter\');\n';
   }
   builder += '}\n';
   targetClass.writeAsStringSync(builder);
