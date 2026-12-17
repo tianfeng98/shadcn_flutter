@@ -376,7 +376,7 @@ class PopoverConfiguration extends OverlayConfiguration {
     final animationCompleter = popoverEntry.animationCompleter;
     ValueNotifier<bool> isClosed = ValueNotifier(false);
     Future<T?> onClose() {
-      if (isClosed.value) return Future.value();
+      if (isClosed.value || completer.isCompleted) return Future.value();
       isClosed.value = true;
       completer.complete();
       return animationCompleter.future;
@@ -384,11 +384,12 @@ class PopoverConfiguration extends OverlayConfiguration {
 
     void onImmediateClose() {
       popoverEntry.remove();
-      completer.complete();
+      if (!completer.isCompleted) completer.complete();
+      if (!animationCompleter.isCompleted) animationCompleter.complete();
     }
 
     Future<T?> onCloseWithResult(Object? value) {
-      if (isClosed.value) return Future.value();
+      if (isClosed.value || completer.isCompleted) return Future.value();
       isClosed.value = true;
       completer.complete(value as T);
       return animationCompleter.future;
@@ -405,7 +406,11 @@ class PopoverConfiguration extends OverlayConfiguration {
           builder: (context) {
             return GestureDetector(
               onTap: () {
-                if (!barrierDismissable || isClosed.value) return;
+                if (!barrierDismissable ||
+                    isClosed.value ||
+                    completer.isCompleted) {
+                  return;
+                }
                 isClosed.value = true;
                 completer.complete();
               },
@@ -418,7 +423,11 @@ class PopoverConfiguration extends OverlayConfiguration {
             return Listener(
               behavior: HitTestBehavior.translucent,
               onPointerDown: (event) {
-                if (!barrierDismissable || isClosed.value) return;
+                if (!barrierDismissable ||
+                    isClosed.value ||
+                    completer.isCompleted) {
+                  return;
+                }
                 isClosed.value = true;
                 completer.complete();
               },
@@ -450,14 +459,16 @@ class PopoverConfiguration extends OverlayConfiguration {
                     if (value == 0.0 && isClosed.value) {
                       popoverEntry.remove();
                       popoverEntry.dispose();
-                      animationCompleter.complete();
+                      if (!animationCompleter.isCompleted) {
+                        animationCompleter.complete();
+                      }
                     }
                   },
                   builder: (innerContext, animation) {
                     var popoverAnchor = PopoverOverlayWidget(
                       animation: animation,
                       onTapOutside: () {
-                        if (isClosed.value) return;
+                        if (isClosed.value || completer.isCompleted) return;
                         if (!modal) {
                           isClosed.value = true;
                           completer.complete();
@@ -1206,7 +1217,9 @@ class TooltipConfiguration extends OverlayConfiguration {
                     if (value == 0.0 && isClosed.value) {
                       popoverEntry.remove();
                       popoverEntry.dispose();
-                      animationCompleter.complete();
+                      if (!animationCompleter.isCompleted) {
+                        animationCompleter.complete();
+                      }
                     }
                   },
                   builder: (innerContext, animation) {
@@ -1217,7 +1230,7 @@ class TooltipConfiguration extends OverlayConfiguration {
                     var popoverAnchor = PopoverOverlayWidget(
                       animation: animation,
                       onTapOutside: () {
-                        if (isClosed.value) return;
+                        if (isClosed.value || completer.isCompleted) return;
                         isClosed.value = true;
                         completer.complete();
                       },
@@ -1241,17 +1254,24 @@ class TooltipConfiguration extends OverlayConfiguration {
                       allowInvertVertical: true,
                       data: data,
                       onClose: () {
-                        if (isClosed.value) return Future.value();
+                        if (isClosed.value || completer.isCompleted) {
+                          return Future.value();
+                        }
                         isClosed.value = true;
                         completer.complete();
                         return animationCompleter.future;
                       },
                       onImmediateClose: () {
                         popoverEntry.remove();
-                        completer.complete();
+                        if (!completer.isCompleted) completer.complete();
+                        if (!animationCompleter.isCompleted) {
+                          animationCompleter.complete();
+                        }
                       },
                       onCloseWithResult: (value) {
-                        if (isClosed.value) return Future.value();
+                        if (isClosed.value || completer.isCompleted) {
+                          return Future.value();
+                        }
                         isClosed.value = true;
                         completer.complete(value as T);
                         return animationCompleter.future;
