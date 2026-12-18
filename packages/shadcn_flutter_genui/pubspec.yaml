@@ -14,7 +14,8 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  tf_shadcn_flutter: '>=0.0.55 <0.1.0'
+  tf_shadcn_flutter:
+    path: ../shadcn_flutter
   genui: ^0.10.4
   json_schema_builder: ^0.1.7
 

@@ -10,7 +10,8 @@ environment:
   sdk: ">=3.13.0 <4.0.0"
   flutter: ">=3.47.0"
 
-resolution: workspace
+# 不要加 `resolution: workspace`：本包被外部工程作为 git 依赖以
+# `path: packages/shadcn_flutter` 引用，必须是普通独立包。
 
 dependencies:
   flutter:

@@ -11,7 +11,8 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  tf_shadcn_flutter: any
+  tf_shadcn_flutter:
+    path: ../../shadcn_flutter
   shadcn_flutter_genui: any
   genui: ^0.10.4
   http: ^1.2.0

@@ -4,9 +4,12 @@ publish_to: none
 environment:
   sdk: ">=3.13.0 <4.0.0"
 
+# tf_shadcn_flutter 不在 workspace 中：siyouyun 分支通过
+# git: {path: packages/shadcn_flutter} 被外部工程引用，pub 会把
+# `resolution: workspace` 的包按 workspace 成员解析，导致外部 git 依赖
+# 丢失其依赖（package_graph.json 缺少 gap/animation_kit/data_widget）。
+# 保持它为独立包，其它成员通过 path 依赖引用。
 workspace:
-- packages/shadcn_flutter
-- packages/shadcn_flutter/example
 - packages/shadcn_flutter_material
 - packages/shadcn_flutter_cupertino
 - packages/shadcn_flutter_skeletonizer
